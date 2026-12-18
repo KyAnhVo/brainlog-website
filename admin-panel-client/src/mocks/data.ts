@@ -87,7 +87,7 @@ const trackings: MockTracking[] = [
   // Same tracking numbers as the customer-facing mocks.
   build({
     trackingNumber: 'BLJ-good-code', cont: 'MSKU1234567', seal: 'SL998877', pol: VN_HP, pod: SG,
-    physicalDetails: { pcsCount: 12, weightKg: 840.5, dimensions: { lengthCm: 240, widthCm: 120, heightCm: 150 } },
+    physicalDetails: { pcsCount: 12, weight: { kg: 840.5, unit: 'kg' }, dimensions: { lengthCm: 240, widthCm: 120, heightCm: 150, unit: 'cm' } },
     creatorId: ALICE, creationTime: t('2026-10-15 09:11'), customerId: 'customer-1',
   }, [
     ['Tracking created', '2026-10-15 09:11', VN_HP, [], ALICE, 0],
@@ -110,7 +110,7 @@ const trackings: MockTracking[] = [
   ]),
   build({
     trackingNumber: 'BLJ-2026-0001', cont: 'TGHU8821340', seal: 'HL220031', pol: VN_HCM, pod: US,
-    physicalDetails: { pcsCount: 40, weightKg: 18250, dimensions: { lengthCm: 1203, widthCm: 235, heightCm: 239 } },
+    physicalDetails: { pcsCount: 40, weight: { kg: 18250, unit: 'kg' }, dimensions: { lengthCm: 1203, widthCm: 235, heightCm: 239, unit: 'cm' } },
     creatorId: BINH, creationTime: t('2026-09-02 01:05'), customerId: 'customer-2',
   }, [
     ['Tracking created', '2026-09-02 01:05', VN_HCM, [], BINH, 0],
@@ -128,7 +128,7 @@ const trackings: MockTracking[] = [
   ]),
   build({
     trackingNumber: 'BLJ-2026-0002', cont: 'CMAU5530912', pol: VN_HCM, pod: NL,
-    physicalDetails: { weightKg: 9600, dimensions: { lengthCm: 590, widthCm: 235, heightCm: 239 } },
+    physicalDetails: { weight: { kg: 9600, unit: 'kg' }, dimensions: { lengthCm: 590, widthCm: 235, heightCm: 239, unit: 'cm' } },
     creatorId: BINH, creationTime: t('2026-09-14 03:00'),
   }, [
     ['Tracking created', '2026-09-14 03:00', VN_HCM, [], BINH, 0],
@@ -141,7 +141,7 @@ const trackings: MockTracking[] = [
   ]),
   build({
     trackingNumber: 'BLJ-2026-0003', pol: VN_DN, pod: JP,
-    physicalDetails: { pcsCount: 3, weightKg: 120.25, dimensions: { lengthCm: 80, widthCm: 60, heightCm: 45 } },
+    physicalDetails: { pcsCount: 3, weight: { kg: 120.25, unit: 'kg' }, dimensions: { lengthCm: 80, widthCm: 60, heightCm: 45, unit: 'cm' } },
     creatorId: CHLOE, creationTime: t('2026-10-01 06:30'), customerId: 'customer-3',
   }, [
     ['Tracking created', '2026-10-01 06:30', VN_DN, [], CHLOE, 0],
@@ -165,7 +165,7 @@ const trackings: MockTracking[] = [
   ]),
   build({
     trackingNumber: 'BLJ-2026-0005', pol: SG, pod: VN_HCM,
-    physicalDetails: { pcsCount: 1, weightKg: 2.5, dimensions: { lengthCm: 30, widthCm: 20, heightCm: 10 } },
+    physicalDetails: { pcsCount: 1, weight: { kg: 2.5, unit: 'kg' }, dimensions: { lengthCm: 30, widthCm: 20, heightCm: 10, unit: 'cm' } },
     creatorId: DUNG, creationTime: t('2026-10-10 02:15'),
   }, [
     ['Tracking created', '2026-10-10 02:15', SG, [], DUNG, 0],
@@ -176,7 +176,7 @@ const trackings: MockTracking[] = [
   ]),
   build({
     trackingNumber: 'BLJ-2026-0006', cont: 'HLXU2209981', pol: VN_HP, pod: DE,
-    physicalDetails: { pcsCount: 220, weightKg: 21400, dimensions: { lengthCm: 1203, widthCm: 235, heightCm: 269 } },
+    physicalDetails: { pcsCount: 220, weight: { kg: 21400, unit: 'kg' }, dimensions: { lengthCm: 1203, widthCm: 235, heightCm: 269, unit: 'cm' } },
     creatorId: DELETED, creationTime: t('2026-08-20 07:00'), customerId: 'customer-4',
   }, [
     ['Tracking created', '2026-08-20 07:00', VN_HP, [], DELETED, 0],
@@ -201,7 +201,7 @@ const trackings: MockTracking[] = [
   ]),
   build({
     trackingNumber: 'BLJ-2026-0008', cont: 'EGLV1100293', seal: 'EG093311', pol: TH, pod: VN_HCM,
-    physicalDetails: { pcsCount: 18, weightKg: 4410, dimensions: { lengthCm: 590, widthCm: 235, heightCm: 239 } },
+    physicalDetails: { pcsCount: 18, weight: { kg: 4410, unit: 'kg' }, dimensions: { lengthCm: 590, widthCm: 235, heightCm: 239, unit: 'cm' } },
     creatorId: CHLOE, creationTime: t('2026-10-28 08:20'),
   }, [
     ['Tracking created', '2026-10-28 08:20', TH, [], CHLOE, 0],
@@ -210,7 +210,7 @@ const trackings: MockTracking[] = [
   ]),
   build({
     trackingNumber: 'BLJ-2026-0009', pol: VN_HCM, pod: SG,
-    physicalDetails: { pcsCount: 6, weightKg: 310, dimensions: { lengthCm: 120, widthCm: 100, heightCm: 90 } },
+    physicalDetails: { pcsCount: 6, weight: { kg: 310, unit: 'kg' }, dimensions: { lengthCm: 120, widthCm: 100, heightCm: 90, unit: 'cm' } },
     creatorId: ALICE, creationTime: t('2026-11-02 01:00'), customerId: 'customer-1',
   }, [
     ['Tracking created', '2026-11-02 01:00', VN_HCM, [], ALICE, 0],
@@ -231,7 +231,7 @@ const trackings: MockTracking[] = [
   ]),
   build({
     trackingNumber: 'BLJ-2026-0011', pol: VN_HP, pod: CN,
-    physicalDetails: { weightKg: 1500, dimensions: { lengthCm: 300, widthCm: 200, heightCm: 180 } },
+    physicalDetails: { weight: { kg: 1500, unit: 'kg' }, dimensions: { lengthCm: 300, widthCm: 200, heightCm: 180, unit: 'cm' } },
     creatorId: BINH, creationTime: t('2026-11-05 03:30'),
   }, [
     ['Tracking created', '2026-11-05 03:30', VN_HP, [], BINH, 0],
@@ -239,7 +239,7 @@ const trackings: MockTracking[] = [
   ]),
   build({
     trackingNumber: 'BLJ-2026-0012', cont: 'ZIMU3319028', seal: 'ZM112233', pol: VN_HCM, pod: US,
-    physicalDetails: { pcsCount: 960, weightKg: 19800, dimensions: { lengthCm: 1203, widthCm: 235, heightCm: 269 } },
+    physicalDetails: { pcsCount: 960, weight: { kg: 19800, unit: 'kg' }, dimensions: { lengthCm: 1203, widthCm: 235, heightCm: 269, unit: 'cm' } },
     creatorId: ALICE, creationTime: t('2026-11-06 06:00'), customerId: 'customer-2',
   }, [
     ['Tracking created', '2026-11-06 06:00', VN_HCM, [], ALICE, 0],
@@ -257,7 +257,7 @@ const trackings: MockTracking[] = [
   ]),
   build({
     trackingNumber: 'BLJ-2026-0014', pol: VN_DN, pod: SG,
-    physicalDetails: { pcsCount: 2, weightKg: 48, dimensions: { lengthCm: 60, widthCm: 40, heightCm: 40 } },
+    physicalDetails: { pcsCount: 2, weight: { kg: 48, unit: 'kg' }, dimensions: { lengthCm: 60, widthCm: 40, heightCm: 40, unit: 'cm' } },
     creatorId: DUNG, creationTime: t('2026-11-10 09:00'),
   }, [
     ['Tracking created', '2026-11-10 09:00', VN_DN, [], DUNG, 0],
@@ -286,7 +286,7 @@ const trackings: MockTracking[] = [
   ]),
   build({
     trackingNumber: 'BLJ-2026-0017', cont: 'SEGU9001234', seal: 'SE776655', pol: SG, pod: DE,
-    physicalDetails: { pcsCount: 75, weightKg: 12040.75, dimensions: { lengthCm: 1203, widthCm: 235, heightCm: 239 } },
+    physicalDetails: { pcsCount: 75, weight: { kg: 12040.75, unit: 'kg' }, dimensions: { lengthCm: 1203, widthCm: 235, heightCm: 239, unit: 'cm' } },
     creatorId: CHLOE, creationTime: t('2026-11-13 04:00'),
   }, [
     ['Tracking created', '2026-11-13 04:00', SG, [], CHLOE, 0],
@@ -302,7 +302,7 @@ const trackings: MockTracking[] = [
   ]),
   build({
     trackingNumber: 'BLJ-2026-0019', pol: CN, pod: VN_HCM,
-    physicalDetails: { pcsCount: 10, weightKg: 560, dimensions: { lengthCm: 200, widthCm: 120, heightCm: 100 } },
+    physicalDetails: { pcsCount: 10, weight: { kg: 560, unit: 'kg' }, dimensions: { lengthCm: 200, widthCm: 120, heightCm: 100, unit: 'cm' } },
     creatorId: ALICE, creationTime: t('2026-11-15 03:00'),
   }, [
     ['Tracking created', '2026-11-15 03:00', CN, [], ALICE, 0],

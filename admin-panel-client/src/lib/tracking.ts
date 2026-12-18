@@ -49,6 +49,24 @@ type Status = StatusCustomer & {
   creationTime: Time,
 }
 
+// `label` is what people see; `factor` is how many kg or cm one unit is.
+const WEIGHT_UNITS = {
+  kg: { label: 'kg', factor: 1 },
+  mt: { label: 'M/T', factor: 1000 },
+} as const
+type WeightUnit = keyof typeof WEIGHT_UNITS
+
+const LENGTH_UNITS = {
+  cm: { label: 'cm', factor: 1 },
+  m: { label: 'm', factor: 100 },
+} as const
+type LengthUnit = keyof typeof LENGTH_UNITS
+
+// Unit conversion leaves float noise such as 1.1 * 100 = 110.00000000000001.
+function roundNoise(n: number): number {
+  return Number(n.toPrecision(12))
+}
+
 type TrackingBase = {
   trackingNumber: string,
   cont?: string,
@@ -56,14 +74,33 @@ type TrackingBase = {
   pol: string,
   pod: string,
   physicalDetails?: {
+    // At least one is present. Values are in kg and cm; `unit` is the unit to show them in.
     pcsCount?: number,
-    weightKg: number,
-    dimensions: {
+    weight?: { kg: number, unit: WeightUnit },
+    volumeCbm?: number,
+    dimensions?: {
       lengthCm: number,
       widthCm: number,
       heightCm: number,
+      unit: LengthUnit,
     },
   },
+}
+
+function formatPhysicalDetails(p: NonNullable<TrackingBase['physicalDetails']>): string {
+  const parts: string[] = []
+  if (p.pcsCount != null) parts.push(`${p.pcsCount} pcs`)
+  if (p.weight) {
+    const { label, factor } = WEIGHT_UNITS[p.weight.unit]
+    parts.push(`${roundNoise(p.weight.kg / factor)} ${label}`)
+  }
+  if (p.volumeCbm != null) parts.push(`${p.volumeCbm} CBM`)
+  if (p.dimensions) {
+    const { lengthCm, widthCm, heightCm, unit } = p.dimensions
+    const { label, factor } = LENGTH_UNITS[unit]
+    parts.push(`${[lengthCm, widthCm, heightCm].map((cm) => roundNoise(cm / factor)).join(' × ')} ${label}`)
+  }
+  return parts.join(', ')
 }
 
 type Tracking = TrackingBase & {
@@ -138,11 +175,11 @@ type StatusCreate = (GoodStatus | BadStatus) & {
 type TrackingCreate = Omit<TrackingBase, 'trackingNumber'>
 
 export {
-  GOOD_STATUS_NAMES, PAGE_SIZES, PORT_LABELS, POSSIBLE_STATUSES, SORT_FIELDS, defaultSortDirection,
-  goodStatusLabel, statusLabel,
+  GOOD_STATUS_NAMES, LENGTH_UNITS, PAGE_SIZES, PORT_LABELS, POSSIBLE_STATUSES, SORT_FIELDS, WEIGHT_UNITS,
+  defaultSortDirection, formatPhysicalDetails, goodStatusLabel, roundNoise, statusLabel,
 }
 export type {
-  AdminTrackingResponse, BadStatus, GoodStatus, GoodStatusName, PageSize, SortDirection, SortField,
+  AdminTrackingResponse, BadStatus, GoodStatus, GoodStatusName, LengthUnit, PageSize, SortDirection, SortField,
   Status, StatusCreate, StatusCustomer, Tracking, TrackingBase, TrackingCreate, TrackingDetails,
-  TrackingListQuery, TrackingListResponse,
+  TrackingListQuery, TrackingListResponse, WeightUnit,
 }

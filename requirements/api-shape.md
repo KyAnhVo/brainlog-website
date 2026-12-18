@@ -70,12 +70,16 @@ type TrackingBase = {
 	pol: string,
 	pod: string,
 	physicalDetails?: {
+		// At least one is present. Values are in kg and cm; `unit` is the unit to show them in
+		// ('mt' = metric ton, shown as M/T). See "Physical details.md".
 		pcsCount?: number,
-		weightKg: number,
-		dimensions: {
+		weight?: { kg: number, unit: 'kg' | 'mt' },
+		volumeCbm?: number,
+		dimensions?: {
 			lengthCm: number,
 			widthCm: number,
 			heightCm: number,
+			unit: 'cm' | 'm',
 		},
 	},
 }

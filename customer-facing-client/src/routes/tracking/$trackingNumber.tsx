@@ -12,7 +12,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query';
 import { api, isApiError, type ApiError } from '@/lib/api';
 import {
-  PORT_LABELS, statusLabel, type StatusCustomer, type TrackingBase, type TrackingResponse,
+  PORT_LABELS, formatPhysicalDetails, statusLabel, type StatusCustomer, type TrackingResponse,
 } from '@/lib/tracking';
 
 export const Route = createFileRoute('/tracking/$trackingNumber')({
@@ -22,15 +22,6 @@ export const Route = createFileRoute('/tracking/$trackingNumber')({
 async function fetchTracking(trackingNumber: string, signal: AbortSignal): Promise<TrackingResponse> {
   const { data } = await api.get<TrackingResponse>(`/tracking/${trackingNumber}`, { signal });
   return data;
-}
-
-function formatPhysicalDetails(p: NonNullable<TrackingBase['physicalDetails']>): string {
-  const { lengthCm, widthCm, heightCm } = p.dimensions;
-  const parts: string[] = [];
-  if (p.pcsCount != null) parts.push(`${p.pcsCount} pcs`);
-  parts.push(`${p.weightKg} kg`);
-  parts.push(`${lengthCm} × ${widthCm} × ${heightCm} cm`);
-  return parts.join(', ');
 }
 
 function dotColor(event: StatusCustomer): 'error' | 'warning' | 'primary' {

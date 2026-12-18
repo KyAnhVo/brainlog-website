@@ -17,9 +17,11 @@ Built from `TrackingBase`/`Tracking` in `requirements/api-shape.md`. These decis
   fields (including `trackingNumber` and `customerId`) return 400.
 - **Validation:**
   - `pol`, `pod`: trimmed, nonempty, at most 200 characters.
-  - `physicalDetails`, if present: `weightKg` and all three `dimensions` are required and must be > 0 (sanity cap
-    1e9). `pcsCount` is optional and must be an integer ≥ 1 (1.5 is a type error, so 400).
-  - Units are fixed (kg, cm), as in the spec.
+  - `physicalDetails`, if present: at least one of `pcsCount`, `weight`, `volumeCbm`, `dimensions`. Measures must be
+    > 0 (sanity cap 1e9), and `dimensions` needs all three sides. `pcsCount` must be an integer ≥ 1 (1.5 is a type
+    error, so 400).
+  - `weight.unit` (`kg`/`mt`) and `dimensions.unit` (`cm`/`m`) are required with their measure. See
+    `requirements/Physical details.md`.
 - **Response 200:** `AdminTrackingResponse` (same as `GET /api/admin/tracking/:trackingNumber`). The client uses
   it to show the detail page without another request.
 - **Number collisions** (practically impossible) are retried up to 5 times before a 500.
@@ -28,7 +30,7 @@ Built from `TrackingBase`/`Tracking` in `requirements/api-shape.md`. These decis
 
 - A *New tracking* button on the `/tracking` card header leads to `/admin/tracking/new`.
 - The form has route (POL, POD, required), container (cont, seal, optional), and a switch for
-  *Add physical details* (weight, pieces optional, L × W × H).
+  *Add physical details* (weight, volume, pieces, L × W × H; at least one).
 - An info note says the number is generated and "Tracking created" is added at the POL.
 - On success it goes to the new tracking's detail page (replacing `/new` in history, so Back returns to the
   list), and the list is refreshed.

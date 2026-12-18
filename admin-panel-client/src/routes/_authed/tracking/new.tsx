@@ -1,6 +1,6 @@
 import {
-  Alert, Box, Button, Card, CardContent, CardHeader, Collapse, FormControlLabel, InputAdornment, Stack, Switch,
-  TextField, Typography,
+  Alert, Box, Button, Card, CardContent, CardHeader, Collapse, FormControlLabel, InputAdornment, MenuItem, Stack,
+  Switch, TextField, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
@@ -9,7 +9,10 @@ import React, { useState } from 'react';
 
 import logo from '@/assets/logo.png';
 import { api, type ApiError } from '@/lib/api';
-import { PORT_LABELS, type AdminTrackingResponse, type TrackingCreate } from '@/lib/tracking';
+import {
+  LENGTH_UNITS, PORT_LABELS, WEIGHT_UNITS, roundNoise,
+  type AdminTrackingResponse, type LengthUnit, type TrackingCreate, type WeightUnit,
+} from '@/lib/tracking';
 
 export const Route = createFileRoute('/_authed/tracking/new')({
   component: RouteComponent,
@@ -27,28 +30,46 @@ type FormState = {
   seal: string,
   withPhysical: boolean,
   pcsCount: string,
-  weightKg: string,
-  lengthCm: string,
-  widthCm: string,
-  heightCm: string,
+  weight: string,
+  weightUnit: WeightUnit,
+  volumeCbm: string,
+  length: string,
+  width: string,
+  height: string,
+  lengthUnit: LengthUnit,
 }
 
 const EMPTY: FormState = {
   pol: '', pod: '', cont: '', seal: '',
-  withPhysical: false, pcsCount: '', weightKg: '', lengthCm: '', widthCm: '', heightCm: '',
+  withPhysical: false, pcsCount: '', weight: '', weightUnit: 'kg', volumeCbm: '',
+  length: '', width: '', height: '', lengthUnit: 'cm',
 }
 
-type NumberField = 'pcsCount' | 'weightKg' | 'lengthCm' | 'widthCm' | 'heightCm'
+const DIMENSIONS = ['length', 'width', 'height'] as const
+const MEASURES = ['weight', 'volumeCbm', ...DIMENSIONS] as const
+type NumberField = 'pcsCount' | typeof MEASURES[number]
+type Errors = Partial<Record<NumberField | 'pol' | 'pod' | 'physical', string>>
+
+const filled = (s: string) => s.trim() !== ''
 
 // Mirrors the server's rules so mistakes show next to the field before a round trip.
-function validate(f: FormState): Partial<Record<NumberField | 'pol' | 'pod', string>> {
-  const errors: Partial<Record<NumberField | 'pol' | 'pod', string>> = {}
+function validate(f: FormState): Errors {
+  const errors: Errors = {}
   if (f.pol.trim() === '') errors.pol = 'Required'
   if (f.pod.trim() === '') errors.pod = 'Required'
   if (!f.withPhysical) return errors
-  for (const key of ['weightKg', 'lengthCm', 'widthCm', 'heightCm'] as const) {
-    const n = Number(f[key])
-    if (f[key].trim() === '' || !Number.isFinite(n) || n <= 0) errors[key] = 'Must be greater than 0'
+  if (!filled(f.pcsCount) && !MEASURES.some((key) => filled(f[key]))) {
+    errors.physical = 'Enter at least one of weight, volume, pieces or dimensions, or turn this section off.'
+    return errors
+  }
+  const anyDimension = DIMENSIONS.some((key) => filled(f[key]))
+  for (const key of MEASURES) {
+    if (filled(f[key])) {
+      const n = Number(f[key])
+      if (!Number.isFinite(n) || n <= 0) errors[key] = 'Must be greater than 0'
+    } else if (anyDimension && key !== 'weight' && key !== 'volumeCbm') {
+      errors[key] = 'Enter all three or none'
+    }
   }
   if (f.pcsCount.trim() !== '') {
     const n = Number(f.pcsCount)
@@ -62,10 +83,16 @@ function toRequest(f: FormState): TrackingCreate {
   if (f.cont.trim()) body.cont = f.cont.trim()
   if (f.seal.trim()) body.seal = f.seal.trim()
   if (f.withPhysical) {
+    const cm = (s: string) => roundNoise(Number(s) * LENGTH_UNITS[f.lengthUnit].factor)
     body.physicalDetails = {
-      weightKg: Number(f.weightKg),
-      dimensions: { lengthCm: Number(f.lengthCm), widthCm: Number(f.widthCm), heightCm: Number(f.heightCm) },
-      ...(f.pcsCount.trim() !== '' ? { pcsCount: Number(f.pcsCount) } : {}),
+      ...(filled(f.pcsCount) ? { pcsCount: Number(f.pcsCount) } : {}),
+      ...(filled(f.weight)
+        ? { weight: { kg: roundNoise(Number(f.weight) * WEIGHT_UNITS[f.weightUnit].factor), unit: f.weightUnit } }
+        : {}),
+      ...(filled(f.volumeCbm) ? { volumeCbm: Number(f.volumeCbm) } : {}),
+      ...(filled(f.length)
+        ? { dimensions: { lengthCm: cm(f.length), widthCm: cm(f.width), heightCm: cm(f.height), unit: f.lengthUnit } }
+        : {}),
     }
   }
   return body
@@ -75,7 +102,7 @@ function RouteComponent() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [form, setForm] = useState<FormState>(EMPTY);
-  const [errors, setErrors] = useState<ReturnType<typeof validate>>({});
+  const [errors, setErrors] = useState<Errors>({});
 
   const mutation = useMutation<AdminTrackingResponse, ApiError, TrackingCreate>({
     mutationFn: postTracking,
@@ -93,10 +120,9 @@ function RouteComponent() {
     ...(key === 'pol' || key === 'pod' ? { error: errors[key] != null, helperText: errors[key] } : {}),
   })
 
-  const number = (key: NumberField, label: string, unit?: string, required = true) => (
+  const number = (key: NumberField, label: string, unit?: string) => (
     <TextField
       label={label}
-      required={required}
       size="small"
       type="number"
       value={form[key]}
@@ -109,6 +135,21 @@ function RouteComponent() {
       }}
       sx={{ flex: 1, minWidth: '16ch' }}
     />
+  )
+
+  const unitSelect = <U extends string>(
+    label: string, value: U, units: Record<U, { label: string }>, onChange: (unit: U) => void,
+  ) => (
+    <TextField
+      select
+      size="small"
+      label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value as U)}
+      sx={{ minWidth: '13ch' }}
+    >
+      {(Object.keys(units) as U[]).map((u) => <MenuItem key={u} value={u}>{units[u].label}</MenuItem>)}
+    </TextField>
   )
 
   const handleSubmit = (e: React.SubmitEvent) => {
@@ -186,14 +227,20 @@ function RouteComponent() {
                 <Collapse in={form.withPhysical} unmountOnExit>
                   <Stack spacing={2} sx={{ mt: 1 }}>
                     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                      {number('weightKg', 'Weight', 'kg')}
-                      {number('pcsCount', 'Pieces (optional)', 'pcs', false)}
+                      {number('weight', 'Weight')}
+                      {unitSelect('Weight unit', form.weightUnit, WEIGHT_UNITS, (weightUnit) => setForm({ ...form, weightUnit }))}
+                      {number('volumeCbm', 'Volume', 'CBM')}
+                      {number('pcsCount', 'Pieces', 'pcs')}
                     </Stack>
                     <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                      {number('lengthCm', 'Length', 'cm')}
-                      {number('widthCm', 'Width', 'cm')}
-                      {number('heightCm', 'Height', 'cm')}
+                      {number('length', 'Length')}
+                      {number('width', 'Width')}
+                      {number('height', 'Height')}
+                      {unitSelect('Size unit', form.lengthUnit, LENGTH_UNITS, (lengthUnit) => setForm({ ...form, lengthUnit }))}
                     </Stack>
+                    <Typography variant="body2" color={errors.physical ? 'error' : 'text.secondary'}>
+                      {errors.physical ?? 'Fill in at least one. Length, width and height go together: all three or none.'}
+                    </Typography>
                   </Stack>
                 </Collapse>
               </Box>

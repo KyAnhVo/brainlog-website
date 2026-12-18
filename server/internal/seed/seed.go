@@ -59,7 +59,11 @@ func d(x time.Duration) *time.Duration { return &x }
 func pcs(n int) *int                   { return &n }
 
 func phys(pcsCount *int, kg, l, w, h float64) *model.PhysicalDetails {
-	return &model.PhysicalDetails{PcsCount: pcsCount, WeightKg: kg, Dimensions: model.Dimensions{LengthCm: l, WidthCm: w, HeightCm: h}}
+	return &model.PhysicalDetails{
+		PcsCount:   pcsCount,
+		Weight:     &model.Weight{Kg: kg, Unit: model.WeightKg},
+		Dimensions: &model.Dimensions{LengthCm: l, WidthCm: w, HeightCm: h, Unit: model.LengthCm},
+	}
 }
 
 const (

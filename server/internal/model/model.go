@@ -87,16 +87,35 @@ func StatusLess(a, b Status) bool {
 	return a.ID < b.ID
 }
 
+// Units a measure is shown in. Values are always held in kg and cm.
+type WeightUnit string
+type LengthUnit string
+
+const (
+	WeightKg WeightUnit = "kg"
+	WeightMT WeightUnit = "mt" // metric ton, 1000 kg
+	LengthCm LengthUnit = "cm"
+	LengthM  LengthUnit = "m"
+)
+
 type Dimensions struct {
 	LengthCm float64
 	WidthCm  float64
 	HeightCm float64
+	Unit     LengthUnit
 }
 
+type Weight struct {
+	Kg   float64
+	Unit WeightUnit
+}
+
+// PhysicalDetails has at least one non-nil field.
 type PhysicalDetails struct {
 	PcsCount   *int
-	WeightKg   float64
-	Dimensions Dimensions
+	Weight     *Weight
+	VolumeCbm  *float64
+	Dimensions *Dimensions
 }
 
 type Tracking struct {

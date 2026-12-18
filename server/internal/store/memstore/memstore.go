@@ -205,6 +205,18 @@ func cloneTracking(t model.Tracking) model.Tracking {
 			n := *p.PcsCount
 			p.PcsCount = &n
 		}
+		if p.Weight != nil {
+			w := *p.Weight
+			p.Weight = &w
+		}
+		if p.VolumeCbm != nil {
+			v := *p.VolumeCbm
+			p.VolumeCbm = &v
+		}
+		if p.Dimensions != nil {
+			d := *p.Dimensions
+			p.Dimensions = &d
+		}
 		t.Physical = &p
 	}
 	return t

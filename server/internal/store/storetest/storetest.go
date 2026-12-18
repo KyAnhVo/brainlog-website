@@ -4,6 +4,8 @@ package storetest
 import (
 	"context"
 	"errors"
+	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -185,10 +187,14 @@ func testPagination(t *testing.T, s store.Store) {
 
 func testRoundTrip(t *testing.T, s store.Store) {
 	ctx := context.Background()
-	pcs := 12
+	pcs, volume := 12, 4.32
 	tr := model.Tracking{
 		TrackingNumber: "RT-1", Cont: "MSKU1", Seal: "SL1", POL: "Hồ Chí Minh", POD: "Singapore",
-		Physical:  &model.PhysicalDetails{PcsCount: &pcs, WeightKg: 840.5, Dimensions: model.Dimensions{LengthCm: 240, WidthCm: 120.25, HeightCm: 150}},
+		Physical: &model.PhysicalDetails{
+			PcsCount: &pcs, VolumeCbm: &volume,
+			Weight:     &model.Weight{Kg: 840.5, Unit: model.WeightMT},
+			Dimensions: &model.Dimensions{LengthCm: 240, WidthCm: 120.25, HeightCm: 150, Unit: model.LengthM},
+		},
 		CreatorID: "creator", CreationTime: at(0).Add(123 * time.Millisecond), CustomerID: "cust",
 	}
 	bad := model.Status{ID: "s-bad", Type: model.StatusBad, Status: "Lost", OccurringTime: at(3), Location: "Sea", CreatorID: "c2", CreationTime: at(4)}
@@ -212,8 +218,7 @@ func testRoundTrip(t *testing.T, s store.Store) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Cont != "MSKU1" || got.Seal != "SL1" || got.CustomerID != "cust" || got.Physical == nil ||
-		*got.Physical.PcsCount != 12 || got.Physical.WeightKg != 840.5 || got.Physical.Dimensions.WidthCm != 120.25 ||
+	if got.Cont != "MSKU1" || got.Seal != "SL1" || got.CustomerID != "cust" || !reflect.DeepEqual(got.Physical, tr.Physical) ||
 		!got.CreationTime.Equal(tr.CreationTime) || got.CreationTime.Location() != time.UTC {
 		t.Fatalf("tracking round trip: %+v", got)
 	}
@@ -221,6 +226,17 @@ func testRoundTrip(t *testing.T, s store.Store) {
 		!slices.Equal(st[1].Warnings, []string{"w1", "w2"}) ||
 		st[2].Type != model.StatusBad || st[2].Warnings != nil || st[2].CreatorID != "c2" {
 		t.Fatalf("statuses round trip: %+v", st)
+	}
+
+	// Each part of the physical details is independent.
+	for i, p := range []model.PhysicalDetails{
+		{PcsCount: &pcs}, {Weight: tr.Physical.Weight}, {VolumeCbm: &volume}, {Dimensions: tr.Physical.Dimensions},
+	} {
+		n := fmt.Sprintf("ZPART-%d", i) // sorts after the RT-* rows checked below
+		mustCreate(t, s, model.Tracking{TrackingNumber: n, POL: "X", CreationTime: at(0), Physical: &p}, good("Tracking created", at(0), at(0)))
+		if got, _, err := s.Tracking(ctx, n); err != nil || !reflect.DeepEqual(got.Physical, &p) {
+			t.Fatalf("physical part %d: %+v %v", i, got.Physical, err)
+		}
 	}
 
 	plain, _, _ := s.Tracking(ctx, "RT-2")

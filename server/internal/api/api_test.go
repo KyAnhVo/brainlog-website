@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"reflect"
 	"regexp"
 	"slices"
 	"strings"
@@ -499,8 +500,8 @@ func TestCreateTracking(t *testing.T) {
 	full := map[string]any{
 		"cont": " MSKU7654321 ", "seal": "SL1", "pol": " Hải Phòng, VN ", "pod": "Busan, KR",
 		"physicalDetails": map[string]any{
-			"pcsCount": 3, "weightKg": 12.5,
-			"dimensions": map[string]any{"lengthCm": 100, "widthCm": 80.5, "heightCm": 60},
+			"pcsCount": 3, "volumeCbm": 0.48, "weight": map[string]any{"kg": 12.5, "unit": "mt"},
+			"dimensions": map[string]any{"lengthCm": 100, "widthCm": 80.5, "heightCm": 60, "unit": "m"},
 		},
 	}
 	expect(t, e.do(anon, "POST", "/api/admin/tracking", full), 401)
@@ -519,7 +520,9 @@ func TestCreateTracking(t *testing.T) {
 	if _, ok := d["customerId"]; ok {
 		t.Fatal("customerId should be absent")
 	}
-	if p := d["physicalDetails"].(map[string]any); p["pcsCount"] != 3.0 || p["weightKg"] != 12.5 {
+	if p := d["physicalDetails"].(map[string]any); p["pcsCount"] != 3.0 || p["volumeCbm"] != 0.48 ||
+		!reflect.DeepEqual(p["weight"], map[string]any{"kg": 12.5, "unit": "mt"}) ||
+		!reflect.DeepEqual(p["dimensions"], map[string]any{"lengthCm": 100.0, "widthCm": 80.5, "heightCm": 60.0, "unit": "m"}) {
 		t.Fatalf("physicalDetails = %v", p)
 	}
 	st := r.body["statuses"].([]any)
@@ -549,7 +552,24 @@ func TestCreateTracking(t *testing.T) {
 		t.Fatal("tracking numbers must differ")
 	}
 
-	dims := func(l, w, h any) map[string]any { return map[string]any{"lengthCm": l, "widthCm": w, "heightCm": h} }
+	dims := func(l, w, h any) map[string]any {
+		return map[string]any{"lengthCm": l, "widthCm": w, "heightCm": h, "unit": "cm"}
+	}
+	weight := func(kg any) map[string]any { return map[string]any{"kg": kg, "unit": "kg"} }
+	withPhysical := func(p map[string]any) map[string]any {
+		return map[string]any{"pol": "A", "pod": "B", "physicalDetails": p}
+	}
+
+	// Any single part is enough, and the others stay absent.
+	for key, v := range map[string]any{"pcsCount": 2.0, "weight": weight(1.0), "volumeCbm": 1.5, "dimensions": dims(1.0, 2.0, 3.0)} {
+		want := map[string]any{key: v}
+		r := e.do(c, "POST", "/api/admin/tracking", withPhysical(want))
+		expect(t, r, 200)
+		if got := r.body["details"].(map[string]any)["physicalDetails"]; !reflect.DeepEqual(got, want) {
+			t.Errorf("only %s: got %v", key, got)
+		}
+	}
+
 	bad := []any{
 		map[string]any{"pol": "", "pod": "B"},
 		map[string]any{"pol": "A", "pod": "  "},
@@ -558,16 +578,23 @@ func TestCreateTracking(t *testing.T) {
 		map[string]any{"pol": "A", "pod": "B", "cont": strings.Repeat("x", 101)},
 		map[string]any{"pol": "A", "pod": "B", "trackingNumber": "BLJ-MINE-0001"}, // server picks it
 		map[string]any{"pol": "A", "pod": "B", "customerId": "c1"},                // not accepted
-		map[string]any{"pol": "A", "pod": "B", "physicalDetails": map[string]any{"dimensions": dims(1, 1, 1)}},
-		map[string]any{"pol": "A", "pod": "B", "physicalDetails": map[string]any{"weightKg": 0, "dimensions": dims(1, 1, 1)}},
-		map[string]any{"pol": "A", "pod": "B", "physicalDetails": map[string]any{"weightKg": -1, "dimensions": dims(1, 1, 1)}},
-		map[string]any{"pol": "A", "pod": "B", "physicalDetails": map[string]any{"weightKg": 1}},
-		map[string]any{"pol": "A", "pod": "B", "physicalDetails": map[string]any{"weightKg": 1, "dimensions": dims(1, 1, nil)}},
-		map[string]any{"pol": "A", "pod": "B", "physicalDetails": map[string]any{"weightKg": 1, "dimensions": dims(1, 0, 1)}},
-		map[string]any{"pol": "A", "pod": "B", "physicalDetails": map[string]any{"weightKg": 1e10, "dimensions": dims(1, 1, 1)}},
-		map[string]any{"pol": "A", "pod": "B", "physicalDetails": map[string]any{"pcsCount": 0, "weightKg": 1, "dimensions": dims(1, 1, 1)}},
-		map[string]any{"pol": "A", "pod": "B", "physicalDetails": map[string]any{"pcsCount": 1.5, "weightKg": 1, "dimensions": dims(1, 1, 1)}},
-		map[string]any{"pol": "A", "pod": "B", "physicalDetails": map[string]any{"weightKg": "12", "dimensions": dims(1, 1, 1)}},
+		withPhysical(map[string]any{}),
+		withPhysical(map[string]any{"weightKg": 1}), // the old shape
+		withPhysical(map[string]any{"weight": weight(0)}),
+		withPhysical(map[string]any{"weight": weight(-1)}),
+		withPhysical(map[string]any{"weight": weight(nil)}),
+		withPhysical(map[string]any{"weight": weight(1e10)}),
+		withPhysical(map[string]any{"weight": weight("12")}),
+		withPhysical(map[string]any{"weight": map[string]any{"kg": 1}}),
+		withPhysical(map[string]any{"weight": map[string]any{"kg": 1, "unit": "lb"}}),
+		withPhysical(map[string]any{"volumeCbm": 0}),
+		withPhysical(map[string]any{"volumeCbm": 1e10}),
+		withPhysical(map[string]any{"dimensions": dims(1, 1, nil)}),
+		withPhysical(map[string]any{"dimensions": dims(1, 0, 1)}),
+		withPhysical(map[string]any{"weight": weight(1), "dimensions": dims(nil, 1, nil)}),
+		withPhysical(map[string]any{"dimensions": map[string]any{"lengthCm": 1, "widthCm": 1, "heightCm": 1, "unit": "in"}}),
+		withPhysical(map[string]any{"pcsCount": 0}),
+		withPhysical(map[string]any{"pcsCount": 1.5}),
 	}
 	for i, b := range bad {
 		if r := e.do(c, "POST", "/api/admin/tracking", b); r.status != 400 {

@@ -42,6 +42,24 @@ type StatusCustomer = (GoodStatus | BadStatus) & {
   location: string,
 }
 
+// `label` is what people see; `factor` is how many kg or cm one unit is.
+const WEIGHT_UNITS = {
+  kg: { label: 'kg', factor: 1 },
+  mt: { label: 'M/T', factor: 1000 },
+} as const
+type WeightUnit = keyof typeof WEIGHT_UNITS
+
+const LENGTH_UNITS = {
+  cm: { label: 'cm', factor: 1 },
+  m: { label: 'm', factor: 100 },
+} as const
+type LengthUnit = keyof typeof LENGTH_UNITS
+
+// Unit conversion leaves float noise such as 1.1 * 100 = 110.00000000000001.
+function roundNoise(n: number): number {
+  return Number(n.toPrecision(12))
+}
+
 type TrackingBase = {
   trackingNumber: string,
   cont?: string,
@@ -49,14 +67,33 @@ type TrackingBase = {
   pol: string,
   pod: string,
   physicalDetails?: {
+    // At least one is present. Values are in kg and cm; `unit` is the unit to show them in.
     pcsCount?: number,
-    weightKg: number,
-    dimensions: {
+    weight?: { kg: number, unit: WeightUnit },
+    volumeCbm?: number,
+    dimensions?: {
       lengthCm: number,
       widthCm: number,
       heightCm: number,
+      unit: LengthUnit,
     },
   },
+}
+
+function formatPhysicalDetails(p: NonNullable<TrackingBase['physicalDetails']>): string {
+  const parts: string[] = []
+  if (p.pcsCount != null) parts.push(`${p.pcsCount} pcs`)
+  if (p.weight) {
+    const { label, factor } = WEIGHT_UNITS[p.weight.unit]
+    parts.push(`${roundNoise(p.weight.kg / factor)} ${label}`)
+  }
+  if (p.volumeCbm != null) parts.push(`${p.volumeCbm} CBM`)
+  if (p.dimensions) {
+    const { lengthCm, widthCm, heightCm, unit } = p.dimensions
+    const { label, factor } = LENGTH_UNITS[unit]
+    parts.push(`${[lengthCm, widthCm, heightCm].map((cm) => roundNoise(cm / factor)).join(' × ')} ${label}`)
+  }
+  return parts.join(', ')
 }
 
 // GET /api/tracking/:trackingNumber
@@ -65,5 +102,5 @@ type TrackingResponse = {
   statuses: StatusCustomer[],  // ordered by occurringTime, oldest first
 }
 
-export { PORT_LABELS, statusLabel }
+export { PORT_LABELS, formatPhysicalDetails, statusLabel }
 export type { GoodStatusName, StatusCustomer, TrackingBase, TrackingResponse }

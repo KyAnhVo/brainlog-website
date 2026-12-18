@@ -33,12 +33,19 @@ type dimensionsDTO struct {
 	LengthCm float64 `json:"lengthCm"`
 	WidthCm  float64 `json:"widthCm"`
 	HeightCm float64 `json:"heightCm"`
+	Unit     string  `json:"unit"`
+}
+
+type weightDTO struct {
+	Kg   float64 `json:"kg"`
+	Unit string  `json:"unit"`
 }
 
 type physicalDetailsDTO struct {
-	PcsCount   *int          `json:"pcsCount,omitempty"`
-	WeightKg   float64       `json:"weightKg"`
-	Dimensions dimensionsDTO `json:"dimensions"`
+	PcsCount   *int           `json:"pcsCount,omitempty"`
+	Weight     *weightDTO     `json:"weight,omitempty"`
+	VolumeCbm  *float64       `json:"volumeCbm,omitempty"`
+	Dimensions *dimensionsDTO `json:"dimensions,omitempty"`
 }
 
 type trackingBaseDTO struct {
@@ -147,14 +154,14 @@ func toTrackingBase(t model.Tracking) trackingBaseDTO {
 		POD:            t.POD,
 	}
 	if p := t.Physical; p != nil {
-		d.PhysicalDetails = &physicalDetailsDTO{
-			PcsCount: p.PcsCount,
-			WeightKg: p.WeightKg,
-			Dimensions: dimensionsDTO{
-				LengthCm: p.Dimensions.LengthCm,
-				WidthCm:  p.Dimensions.WidthCm,
-				HeightCm: p.Dimensions.HeightCm,
-			},
+		d.PhysicalDetails = &physicalDetailsDTO{PcsCount: p.PcsCount, VolumeCbm: p.VolumeCbm}
+		if w := p.Weight; w != nil {
+			d.PhysicalDetails.Weight = &weightDTO{Kg: w.Kg, Unit: string(w.Unit)}
+		}
+		if m := p.Dimensions; m != nil {
+			d.PhysicalDetails.Dimensions = &dimensionsDTO{
+				LengthCm: m.LengthCm, WidthCm: m.WidthCm, HeightCm: m.HeightCm, Unit: string(m.Unit),
+			}
 		}
 	}
 	return d

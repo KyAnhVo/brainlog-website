@@ -23,7 +23,8 @@ not planned any more. The MySQL driver was never imported and is no longer in `g
   - `sessions.user_id` has `ON DELETE CASCADE`: deleting an account deletes its sessions.
   - `creator_id` columns have **no foreign key**, because trackings and statuses must outlive the account
     that created them.
-  - `physicalDetails` is stored as nullable columns, with CHECKs enforcing "all or nothing".
+  - `physicalDetails` is stored as nullable columns, with a CHECK that length, width and height are
+    all set or all NULL. `weight_unit`/`length_unit` (migration 003) only record the display unit; values stay in kg/cm.
   - `warnings` is `text[]`: never NULL for good statuses, always NULL for bad ones (CHECK enforced).
 - **The last status is denormalised** onto `trackings` (`last_status_id`, occurring and creation time). It is
   recomputed in the same transaction as every status insert, with the tracking row locked

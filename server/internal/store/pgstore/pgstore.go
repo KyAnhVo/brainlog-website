@@ -266,19 +266,28 @@ func refreshLastStatus(ctx context.Context, tx pgx.Tx, trackingNumber string) er
 func (s *Store) CreateTracking(ctx context.Context, t model.Tracking, first model.Status) error {
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		var pcs *int
-		var weight, length, width, height *float64
+		var weight, volume, length, width, height *float64
+		weightUnit, lengthUnit := model.WeightKg, model.LengthCm // NOT NULL even without a measure
 		if p := t.Physical; p != nil {
 			pcs = p.PcsCount
-			weight, length, width, height = &p.WeightKg, &p.Dimensions.LengthCm, &p.Dimensions.WidthCm, &p.Dimensions.HeightCm
+			volume = p.VolumeCbm
+			if w := p.Weight; w != nil {
+				weight, weightUnit = &w.Kg, w.Unit
+			}
+			if d := p.Dimensions; d != nil {
+				length, width, height, lengthUnit = &d.LengthCm, &d.WidthCm, &d.HeightCm, d.Unit
+			}
 		}
 		_, err := tx.Exec(ctx, `
 			INSERT INTO trackings (tracking_number, cont, seal, pol, pod,
 				pcs_count, weight_kg, length_cm, width_cm, height_cm,
+				volume_cbm, weight_unit, length_unit,
 				creator_id, creation_time, customer_id,
 				tracking_number_fold, pol_fold, pod_fold)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)`,
 			t.TrackingNumber, nullIfEmpty(t.Cont), nullIfEmpty(t.Seal), t.POL, t.POD,
 			pcs, weight, length, width, height,
+			volume, string(weightUnit), string(lengthUnit),
 			t.CreatorID, t.CreationTime, nullIfEmpty(t.CustomerID),
 			textnorm.Fold(t.TrackingNumber), textnorm.Fold(t.POL), textnorm.Fold(t.POD))
 		if isUniqueViolation(err) {
@@ -315,20 +324,23 @@ func (s *Store) AddStatus(ctx context.Context, trackingNumber string, st model.S
 // trackingCols selects a tracking with table alias t.
 const trackingCols = `t.tracking_number, t.cont, t.seal, t.pol, t.pod,
 	t.pcs_count, t.weight_kg, t.length_cm, t.width_cm, t.height_cm,
+	t.volume_cbm, t.weight_unit, t.length_unit,
 	t.creator_id, t.creation_time, t.customer_id`
 
 // statusCols selects a status with table alias s.
 const statusCols = `s.id, s.status_type, s.status, s.warnings, s.occurring_time, s.location, s.creator_id, s.creation_time`
 
 type trackingScan struct {
-	cont, seal, customer          *string
-	pcs                           *int32
-	weight, length, width, height *float64
+	cont, seal, customer                  *string
+	pcs                                   *int32
+	weight, volume, length, width, height *float64
+	weightUnit, lengthUnit                string
 }
 
 func (ts *trackingScan) dest(t *model.Tracking) []any {
 	return []any{&t.TrackingNumber, &ts.cont, &ts.seal, &t.POL, &t.POD,
 		&ts.pcs, &ts.weight, &ts.length, &ts.width, &ts.height,
+		&ts.volume, &ts.weightUnit, &ts.lengthUnit,
 		&t.CreatorID, &t.CreationTime, &ts.customer}
 }
 
@@ -341,10 +353,15 @@ func (ts *trackingScan) finish(t *model.Tracking) {
 	}
 	t.Cont, t.Seal, t.CustomerID = deref(ts.cont), deref(ts.seal), deref(ts.customer)
 	t.CreationTime = utc(t.CreationTime)
-	if ts.weight != nil {
-		p := &model.PhysicalDetails{
-			WeightKg:   *ts.weight,
-			Dimensions: model.Dimensions{LengthCm: *ts.length, WidthCm: *ts.width, HeightCm: *ts.height},
+	if ts.pcs != nil || ts.weight != nil || ts.volume != nil || ts.length != nil {
+		p := &model.PhysicalDetails{VolumeCbm: ts.volume}
+		if ts.weight != nil {
+			p.Weight = &model.Weight{Kg: *ts.weight, Unit: model.WeightUnit(ts.weightUnit)}
+		}
+		if ts.length != nil {
+			p.Dimensions = &model.Dimensions{
+				LengthCm: *ts.length, WidthCm: *ts.width, HeightCm: *ts.height, Unit: model.LengthUnit(ts.lengthUnit),
+			}
 		}
 		if ts.pcs != nil {
 			n := int(*ts.pcs)

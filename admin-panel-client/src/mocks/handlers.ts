@@ -247,20 +247,29 @@ function validateTrackingCreate(body: unknown): TrackingCreate | string {
   if (text(b.cont)) out.cont = text(b.cont)
   if (text(b.seal)) out.seal = text(b.seal)
   if (b.physicalDetails != null) {
-    const p = b.physicalDetails as Record<string, unknown>
-    const d = (p.dimensions ?? {}) as Record<string, unknown>
-    if (!positive(p.weightKg)) return 'physicalDetails.weightKg must be a positive number'
-    if (!positive(d.lengthCm) || !positive(d.widthCm) || !positive(d.heightCm)) {
-      return 'physicalDetails.dimensions needs positive lengthCm, widthCm and heightCm'
+    const p = b.physicalDetails as NonNullable<TrackingCreate['physicalDetails']>
+    const { pcsCount, weight, volumeCbm, dimensions: d } = p
+    for (const k of Object.keys(p)) {
+      if (!['pcsCount', 'weight', 'volumeCbm', 'dimensions'].includes(k)) return `Unknown field ${k}`
     }
-    if (p.pcsCount != null && !(Number.isInteger(p.pcsCount) && (p.pcsCount as number) >= 1)) {
+    if (pcsCount == null && weight == null && volumeCbm == null && d == null) {
+      return 'physicalDetails needs at least one of pcsCount, weight, volumeCbm and dimensions'
+    }
+    if (pcsCount != null && !(Number.isInteger(pcsCount) && pcsCount >= 1)) {
       return 'physicalDetails.pcsCount must be a positive integer'
     }
-    out.physicalDetails = {
-      weightKg: p.weightKg as number,
-      dimensions: { lengthCm: d.lengthCm as number, widthCm: d.widthCm as number, heightCm: d.heightCm as number },
-      ...(p.pcsCount != null ? { pcsCount: p.pcsCount as number } : {}),
+    if (weight != null) {
+      if (!positive(weight.kg)) return 'physicalDetails.weight.kg must be a positive number'
+      if (!['kg', 'mt'].includes(weight.unit)) return 'physicalDetails.weight.unit must be kg or mt'
     }
+    if (volumeCbm != null && !positive(volumeCbm)) return 'physicalDetails.volumeCbm must be a positive number'
+    if (d != null) {
+      if (!positive(d.lengthCm) || !positive(d.widthCm) || !positive(d.heightCm)) {
+        return 'physicalDetails.dimensions needs positive lengthCm, widthCm and heightCm'
+      }
+      if (!['cm', 'm'].includes(d.unit)) return 'physicalDetails.dimensions.unit must be cm or m'
+    }
+    out.physicalDetails = p
   }
   return out
 }

@@ -26,20 +26,27 @@ type trackingCreateRequest struct {
 // Pointers distinguish "missing" from 0, so a missing required number is a 400, not a silent 0.
 type physicalDetailsCreate struct {
 	PcsCount   *int              `json:"pcsCount"`
-	WeightKg   *float64          `json:"weightKg"`
+	Weight     *weightCreate     `json:"weight"`
+	VolumeCbm  *float64          `json:"volumeCbm"`
 	Dimensions *dimensionsCreate `json:"dimensions"`
 }
 
+type weightCreate struct {
+	Kg   *float64         `json:"kg"`
+	Unit model.WeightUnit `json:"unit"`
+}
+
 type dimensionsCreate struct {
-	LengthCm *float64 `json:"lengthCm"`
-	WidthCm  *float64 `json:"widthCm"`
-	HeightCm *float64 `json:"heightCm"`
+	LengthCm *float64         `json:"lengthCm"`
+	WidthCm  *float64         `json:"widthCm"`
+	HeightCm *float64         `json:"heightCm"`
+	Unit     model.LengthUnit `json:"unit"`
 }
 
 const (
 	maxPortLen     = 200
 	maxContSealLen = 100
-	maxMeasure     = 1e9 // sanity bound for kg and cm
+	maxMeasure     = 1e9 // sanity bound for kg, cm and CBM
 	maxPcsCount    = 1_000_000_000
 	// 40-bit random numbers essentially never collide; this only guards against a fluke.
 	trackingNumberAttempts = 5
@@ -86,21 +93,35 @@ func validateTrackingCreate(req trackingCreateRequest) (model.Tracking, string) 
 	}
 
 	if p := req.PhysicalDetails; p != nil {
-		if !positiveMeasure(p.WeightKg) {
-			return t, "physicalDetails.weightKg must be a positive number"
+		if p.PcsCount == nil && p.Weight == nil && p.VolumeCbm == nil && p.Dimensions == nil {
+			return t, "physicalDetails needs at least one of pcsCount, weight, volumeCbm and dimensions"
 		}
-		d := p.Dimensions
-		if d == nil || !positiveMeasure(d.LengthCm) || !positiveMeasure(d.WidthCm) || !positiveMeasure(d.HeightCm) {
-			return t, "physicalDetails.dimensions needs positive lengthCm, widthCm and heightCm"
-		}
+		phys := &model.PhysicalDetails{PcsCount: p.PcsCount, VolumeCbm: p.VolumeCbm}
 		if p.PcsCount != nil && (*p.PcsCount < 1 || *p.PcsCount > maxPcsCount) {
 			return t, "physicalDetails.pcsCount must be a positive integer"
 		}
-		t.Physical = &model.PhysicalDetails{
-			PcsCount:   p.PcsCount,
-			WeightKg:   *p.WeightKg,
-			Dimensions: model.Dimensions{LengthCm: *d.LengthCm, WidthCm: *d.WidthCm, HeightCm: *d.HeightCm},
+		if w := p.Weight; w != nil {
+			if !positiveMeasure(w.Kg) {
+				return t, "physicalDetails.weight.kg must be a positive number"
+			}
+			if w.Unit != model.WeightKg && w.Unit != model.WeightMT {
+				return t, "physicalDetails.weight.unit must be kg or mt"
+			}
+			phys.Weight = &model.Weight{Kg: *w.Kg, Unit: w.Unit}
 		}
+		if p.VolumeCbm != nil && !positiveMeasure(p.VolumeCbm) {
+			return t, "physicalDetails.volumeCbm must be a positive number"
+		}
+		if d := p.Dimensions; d != nil {
+			if !positiveMeasure(d.LengthCm) || !positiveMeasure(d.WidthCm) || !positiveMeasure(d.HeightCm) {
+				return t, "physicalDetails.dimensions needs positive lengthCm, widthCm and heightCm"
+			}
+			if d.Unit != model.LengthCm && d.Unit != model.LengthM {
+				return t, "physicalDetails.dimensions.unit must be cm or m"
+			}
+			phys.Dimensions = &model.Dimensions{LengthCm: *d.LengthCm, WidthCm: *d.WidthCm, HeightCm: *d.HeightCm, Unit: d.Unit}
+		}
+		t.Physical = phys
 	}
 	return t, ""
 }

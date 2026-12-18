@@ -19,7 +19,7 @@ import StatusChip from '@/components/StatusChip';
 import { api } from '@/lib/api';
 import { formatTime } from '@/lib/time';
 import {
-  PORT_LABELS, statusLabel, type AdminTrackingResponse, type StatusCustomer, type TrackingBase,
+  PORT_LABELS, formatPhysicalDetails, statusLabel, type AdminTrackingResponse, type StatusCustomer,
 } from '@/lib/tracking';
 import StatusUpdate from './-statusUpdate.tsx'
 
@@ -30,15 +30,6 @@ export const Route = createFileRoute('/_authed/tracking/$trackingNumber')({
 async function fetchTracking(trackingNumber: string, signal: AbortSignal): Promise<AdminTrackingResponse> {
   const { data } = await api.get<AdminTrackingResponse>(`/admin/tracking/${encodeURIComponent(trackingNumber)}`, { signal });
   return data;
-}
-
-function formatPhysicalDetails(p: NonNullable<TrackingBase['physicalDetails']>): string {
-  const { lengthCm, widthCm, heightCm } = p.dimensions;
-  const parts: string[] = [];
-  if (p.pcsCount != null) parts.push(`${p.pcsCount} pcs`);
-  parts.push(`${p.weightKg} kg`);
-  parts.push(`${lengthCm} × ${widthCm} × ${heightCm} cm`);
-  return parts.join(', ');
 }
 
 function dotColor(event: StatusCustomer): 'error' | 'warning' | 'primary' {

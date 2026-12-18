@@ -11,8 +11,8 @@ const goodCode: TrackingResponse = {
     pod: 'SomeRandomPort of Singapore',
     physicalDetails: {
       pcsCount: 12,
-      weightKg: 840.5,
-      dimensions: { lengthCm: 240, widthCm: 120, heightCm: 150 },
+      weight: { kg: 840.5, unit: 'kg' },
+      dimensions: { lengthCm: 240, widthCm: 120, heightCm: 150, unit: 'cm' },
     },
   },
   statuses: [

@@ -122,7 +122,7 @@ transaction-mode poolers (e.g. Neon's `-pooler` endpoint). **Never edit an appli
 ```sh
 go test -race ./...    # PostgreSQL tests skip without TEST_DATABASE_URL
 
-# PostgreSQL tests: use a DISPOSABLE database (each test makes and drops its own schema)
+# PostgreSQL tests: use a DISPOSABLE server (each test makes and drops its own database)
 docker run -d --rm --name pgtest -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:17-alpine
 TEST_DATABASE_URL='postgresql://postgres:postgres@localhost:55432/postgres?sslmode=disable' go test -race ./...
 ```

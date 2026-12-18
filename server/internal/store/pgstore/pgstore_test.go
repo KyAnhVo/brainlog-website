@@ -23,7 +23,9 @@ import (
 //
 //	TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable go test ./...
 //
-// Each test runs in its own freshly created schema, which is dropped afterwards.
+// Each test runs in its own freshly created database, which is dropped afterwards, so the role
+// needs CREATEDB. (A schema chosen with search_path is not enough: Neon silently ignores that
+// connection option, and the tests would then write to the real tables in "public".)
 // Never point this at a database that holds real data.
 func testDSN(t *testing.T) string {
 	dsn := os.Getenv("TEST_DATABASE_URL")
@@ -33,32 +35,33 @@ func testDSN(t *testing.T) string {
 	return dsn
 }
 
-// newSchemaStore opens a Store whose tables live in a new, empty schema.
-func newSchemaStore(t *testing.T) *Store {
+// newDatabaseStore opens a Store on a new, empty database.
+func newDatabaseStore(t *testing.T) *Store {
 	t.Helper()
 	dsn := testDSN(t)
 	ctx := context.Background()
-	schema := fmt.Sprintf("test_%d", time.Now().UnixNano())
+	name := fmt.Sprintf("test_%d_%d", os.Getpid(), time.Now().UnixNano())
 
 	admin, err := pgx.Connect(ctx, dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := admin.Exec(ctx, "CREATE SCHEMA "+schema); err != nil {
+	t.Cleanup(func() { _ = admin.Close(context.Background()) })
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() {
-		_, _ = admin.Exec(context.Background(), "DROP SCHEMA "+schema+" CASCADE")
-		_ = admin.Close(context.Background())
+		if _, err := admin.Exec(context.Background(), "DROP DATABASE "+name+" WITH (FORCE)"); err != nil {
+			t.Errorf("dropping %s: %v", name, err)
+		}
 	})
 
 	u, err := url.Parse(dsn)
 	if err != nil {
 		t.Fatal(err)
 	}
-	q := u.Query()
-	q.Set("search_path", schema)
-	u.RawQuery = q.Encode()
+	u.Path = "/" + name
+	requireEmpty(t, u.String(), name)
 
 	s, err := Open(ctx, u.String())
 	if err != nil {
@@ -68,13 +71,33 @@ func newSchemaStore(t *testing.T) *Store {
 	return s
 }
 
+// requireEmpty stops the test before it writes anything unless dsn really leads to the new database.
+func requireEmpty(t *testing.T, dsn, name string) {
+	t.Helper()
+	ctx := context.Background()
+	c, err := pgx.Connect(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close(ctx)
+	var current string
+	var tables int
+	if err := c.QueryRow(ctx, `SELECT current_database(), (SELECT count(*) FROM pg_tables WHERE schemaname = 'public')`).
+		Scan(&current, &tables); err != nil {
+		t.Fatal(err)
+	}
+	if current != name || tables != 0 {
+		t.Fatalf("connected to database %q with %d tables, want the empty %q", current, tables, name)
+	}
+}
+
 func TestContract(t *testing.T) {
 	testDSN(t)
-	storetest.Run(t, func(t *testing.T) store.Store { return newSchemaStore(t) })
+	storetest.Run(t, func(t *testing.T) store.Store { return newDatabaseStore(t) })
 }
 
 func TestMigrateIsIdempotent(t *testing.T) {
-	s := newSchemaStore(t)
+	s := newDatabaseStore(t)
 	if err := migrate(context.Background(), s.pool); err != nil {
 		t.Fatalf("second migrate: %v", err)
 	}
@@ -83,7 +106,7 @@ func TestMigrateIsIdempotent(t *testing.T) {
 // TestMatchesMemstore loads the full seed into both stores and requires identical results
 // for every sort field, direction, and a spread of filters.
 func TestMatchesMemstore(t *testing.T) {
-	pg := newSchemaStore(t)
+	pg := newDatabaseStore(t)
 	mem := memstore.New()
 	ctx := context.Background()
 	for _, s := range []store.Store{pg, mem} {
