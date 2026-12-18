@@ -15,6 +15,8 @@ data under `/api/admin/...`. **Assumed:** the auth endpoints are under the same 
 | `POST /api/admin/login` | Body `Login`; 200 `LoginSuccessResponse` (snake_case `account_created` kept as written) |
 | `POST /api/admin/createAccount` | Body `AccountCreate`. **Assumed** the 200 body is JSON `{ id, name }` (spec only says "200"), so the UI can show the new ID. |
 | `GET /api/admin/tracking` | Exactly as specified |
+| `GET /api/admin/accounts` | As specified in `requirements/Account list.md`: 200 `AccountListResponse` / 400 / 401 / **403** for non-admins |
+| `LoginSuccessResponse` | Carries `id` as well (`requirements/Account list.md`), so the client can mark its own row |
 
 ## ASSUMED API (not in the requirements)
 

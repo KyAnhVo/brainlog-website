@@ -45,6 +45,12 @@ type TrackingFilter struct {
 	Offset, Limit int
 }
 
+// AccountFilter is an already-validated GET /api/admin/accounts query.
+type AccountFilter struct {
+	Name          string // contains, case- and accent-insensitive; "" matches all
+	Offset, Limit int
+}
+
 type Store interface {
 	// Accounts. Emails are unique case-insensitively.
 	CreateAccount(ctx context.Context, a model.Account) error // ErrConflict on duplicate email or id
@@ -53,6 +59,8 @@ type Store interface {
 	// DeleteAccount* also delete every session of the account.
 	DeleteAccountByID(ctx context.Context, id string) error
 	DeleteAccountByEmail(ctx context.Context, email string) error
+	// ListAccounts returns one page of matches, ordered by folded name then id, and the total number of matches.
+	ListAccounts(ctx context.Context, f AccountFilter) (rows []model.Account, total int, err error)
 
 	// Sessions.
 	CreateSession(ctx context.Context, s model.Session) error

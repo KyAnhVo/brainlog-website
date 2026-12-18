@@ -386,6 +386,61 @@ func TestAddStatusFutureClamped(t *testing.T) {
 	}
 }
 
+func TestListAccounts(t *testing.T) {
+	e := newEnv(t)
+	expect(t, e.do(e.browser(), "GET", "/api/admin/accounts", nil), 401)
+	expect(t, e.do(e.login("staff@brainlog.test", "Staff123!"), "GET", "/api/admin/accounts", nil), 403)
+
+	admin := e.login("admin@brainlog.test", "Admin123!")
+	names := func(r resp) []string {
+		var out []string
+		for _, a := range r.body["accounts"].([]any) {
+			out = append(out, a.(map[string]any)["name"].(string))
+		}
+		return out
+	}
+
+	r := e.do(admin, "GET", "/api/admin/accounts", nil)
+	expect(t, r, 200)
+	if got := names(r); !slices.Equal(got, []string{"Alice Nguyen", "Bình Trần", "Chloé Martin", "Dũng Phạm"}) {
+		t.Fatalf("all accounts = %v", got)
+	}
+	if r.body["page"] != 1.0 || r.body["pageCount"] != 1.0 || r.body["pageSize"] != 20.0 {
+		t.Fatalf("paging = %s", r.raw)
+	}
+	first := r.body["accounts"].([]any)[0].(map[string]any)
+	if first["id"] != seed.Alice || first["email"] != "admin@brainlog.test" || first["role"] != "admin" || len(first) != 4 {
+		t.Fatalf("row = %v", first)
+	}
+
+	// Case- and accent-insensitive substring.
+	if got := names(e.do(admin, "GET", "/api/admin/accounts?name=BINH", nil)); !slices.Equal(got, []string{"Bình Trần"}) {
+		t.Fatalf("name=BINH -> %v", got)
+	}
+	if got := names(e.do(admin, "GET", "/api/admin/accounts?name=dung%20ph", nil)); !slices.Equal(got, []string{"Dũng Phạm"}) {
+		t.Fatalf("name=dung ph -> %v", got)
+	}
+	// No match is still a good query, with page 1 of 0.
+	r = e.do(admin, "GET", "/api/admin/accounts?name=nobody", nil)
+	expect(t, r, 200)
+	if len(r.body["accounts"].([]any)) != 0 || r.body["pageCount"] != 0.0 {
+		t.Fatalf("no match = %s", r.raw)
+	}
+	// Paging and unknown parameters.
+	r = e.do(admin, "GET", "/api/admin/accounts?pageSize=10&page=1&foo=bar", nil)
+	expect(t, r, 200)
+	for _, q := range []string{"?page=0", "?page=2", "?page=x", "?pageSize=15", "?pageSize=", "?name=a&name=b", "?page=1&page=1"} {
+		if r := e.do(admin, "GET", "/api/admin/accounts"+q, nil); r.status != 400 {
+			t.Errorf("%s -> %d, want 400", q, r.status)
+		}
+	}
+
+	// /me carries the id, so the client can mark its own row.
+	if me := e.do(admin, "GET", "/api/admin/me", nil); me.body["id"] != seed.Alice {
+		t.Fatalf("me = %s", me.raw)
+	}
+}
+
 func TestAccounts(t *testing.T) {
 	e := newEnv(t)
 	user := e.login("staff@brainlog.test", "Staff123!")

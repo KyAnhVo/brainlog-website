@@ -65,6 +65,51 @@ func Run(t *testing.T, newStore func(t *testing.T) store.Store) {
 	t.Run("RoundTrip", func(t *testing.T) { testRoundTrip(t, newStore(t)) })
 	t.Run("Accounts", func(t *testing.T) { testAccounts(t, newStore(t)) })
 	t.Run("Sessions", func(t *testing.T) { testSessions(t, newStore(t)) })
+	t.Run("ListAccounts", func(t *testing.T) { testListAccounts(t, newStore(t)) })
+}
+
+func testListAccounts(t *testing.T, s store.Store) {
+	ctx := context.Background()
+	for i, name := range []string{"Bình Trần", "alice", "Đức", "BINH Le", "Zoë"} {
+		id := string(rune('a'+i)) + "-id"
+		acc := model.Account{ID: id, Email: id + "@x.test", PasswordHashed: "h", Name: name, CreateTime: at(i), Role: model.RoleUser}
+		if err := s.CreateAccount(ctx, acc); err != nil {
+			t.Fatal(err)
+		}
+	}
+	names := func(rows []model.Account) []string {
+		out := make([]string, len(rows))
+		for i, r := range rows {
+			out[i] = r.Name
+		}
+		return out
+	}
+	cases := []struct {
+		f     store.AccountFilter
+		want  []string
+		total int
+	}{
+		// Folded order: "alice" < "binh le" < "binh tran" < "duc" < "zoe".
+		{store.AccountFilter{Limit: 100}, []string{"alice", "BINH Le", "Bình Trần", "Đức", "Zoë"}, 5},
+		{store.AccountFilter{Name: "binh", Limit: 100}, []string{"BINH Le", "Bình Trần"}, 2},
+		{store.AccountFilter{Name: "ĐU", Limit: 100}, []string{"Đức"}, 1},
+		{store.AccountFilter{Name: "in", Limit: 1, Offset: 1}, []string{"Bình Trần"}, 2},
+		{store.AccountFilter{Name: "nobody", Limit: 100}, []string{}, 0},
+		{store.AccountFilter{Limit: 10, Offset: 10}, []string{}, 5},
+	}
+	for _, c := range cases {
+		rows, total, err := s.ListAccounts(ctx, c.f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := names(rows); total != c.total || !slices.Equal(got, c.want) {
+			t.Errorf("%+v: got %v (total %d), want %v (total %d)", c.f, got, total, c.want, c.total)
+		}
+	}
+	rows, _, _ := s.ListAccounts(ctx, store.AccountFilter{Name: "zo", Limit: 10})
+	if len(rows) != 1 || rows[0].Email != "e-id@x.test" || rows[0].Role != model.RoleUser || rows[0].ID != "e-id" {
+		t.Fatalf("row fields: %+v", rows)
+	}
 }
 
 func testLastStatus(t *testing.T, s store.Store) {

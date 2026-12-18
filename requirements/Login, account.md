@@ -42,6 +42,7 @@ If login is valid, we return `200`, a cookie with randomly generated 128 bits of
 
 ```ts
 type LoginSuccessResponse = {
+	id: string,  // added by Account list.md, so the client can recognise its own account
 	name: string,
 	account_created: Time,
 	role: "admin" | "user",

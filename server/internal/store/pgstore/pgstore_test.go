@@ -150,6 +150,31 @@ func TestMatchesMemstore(t *testing.T) {
 		}
 	}
 
+	// Account search matches too (seeded accounts have fixed ids).
+	for _, name := range []string{"", "binh", "C", "ung", "zzz"} {
+		for _, page := range []struct{ off, lim int }{{0, 100}, {0, 2}, {2, 2}} {
+			f := store.AccountFilter{Name: name, Offset: page.off, Limit: page.lim}
+			want, wantTotal, err := mem.ListAccounts(ctx, f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, gotTotal, err := pg.ListAccounts(ctx, f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			ids := func(rows []model.Account) []string {
+				out := make([]string, len(rows))
+				for i, r := range rows {
+					out[i] = r.ID
+				}
+				return out
+			}
+			if gotTotal != wantTotal || !slices.Equal(ids(got), ids(want)) {
+				t.Fatalf("accounts %+v: pg %v (%d), mem %v (%d)", f, ids(got), gotTotal, ids(want), wantTotal)
+			}
+		}
+	}
+
 	// Full histories match too (statuses have random ids, so compare everything but the id).
 	all, _, _ := mem.ListTrackings(ctx, store.TrackingFilter{CreationTimeMax: now, LastStatusOccurringTimeMax: now, SortBy: store.SortTrackingNumber, Limit: 100})
 	for _, row := range all {

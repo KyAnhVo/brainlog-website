@@ -96,6 +96,34 @@ func (s *Store) DeleteAccountByEmail(_ context.Context, email string) error {
 	return s.deleteAccountLocked(id)
 }
 
+func (s *Store) ListAccounts(_ context.Context, f store.AccountFilter) ([]model.Account, int, error) {
+	want := textnorm.Fold(f.Name)
+	type row struct {
+		model.Account
+		fold string
+	}
+	s.mu.RLock()
+	matches := make([]row, 0, len(s.accounts))
+	for _, a := range s.accounts {
+		if fold := textnorm.Fold(a.Name); strings.Contains(fold, want) {
+			matches = append(matches, row{a, fold})
+		}
+	}
+	s.mu.RUnlock()
+
+	slices.SortFunc(matches, func(a, b row) int {
+		return cmp.Or(cmp.Compare(a.fold, b.fold), cmp.Compare(a.ID, b.ID))
+	})
+	total := len(matches)
+	start := min(f.Offset, total)
+	end := min(start+f.Limit, total)
+	out := make([]model.Account, 0, end-start)
+	for _, r := range matches[start:end] {
+		out = append(out, r.Account)
+	}
+	return out, total, nil
+}
+
 func (s *Store) deleteAccountLocked(id string) error {
 	a, ok := s.accounts[id]
 	if !ok {

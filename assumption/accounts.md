@@ -1,8 +1,9 @@
 # `/accounts`
 
 - **Only shown and reachable for `role === 'admin'`**: the nav link is hidden and the route redirects to `/tracking`.
-- **Page = two cards**: *Create Account* and *Delete Account*. Listing accounts was not requested, and there
-  is no endpoint for it, so there is no list.
+- **Page = three cards**: *Create Account* and *Delete Account* side by side, and *Find Accounts* below them.
+  The account list is specified in [`requirements/Account list.md`](../requirements/Account%20list.md)
+  (name search, URL state, columns, row *Delete* that fills the Delete form by ID).
 - **Create:** name, email, password, confirm password, and a role toggle (User/Admin, default User).
   - **Password rule in the client:** at least 8 characters. OWASP's minimum is 8 with MFA and 15 without; the
     requirements only fix the hashing (Argon2id, 19 MiB, t=2, p=1), which is server-side. The confirm field

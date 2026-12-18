@@ -1,6 +1,8 @@
 import { delay, http, HttpResponse } from 'msw'
 import { base, type ApiError } from '@/lib/api'
-import type { AccountCreate, AccountPublic, Login, LoginSuccessResponse } from '@/lib/account'
+import type {
+  AccountCreate, AccountListItem, AccountListResponse, AccountPublic, Login, LoginSuccessResponse,
+} from '@/lib/account'
 import { isValidTime, type Time } from '@/lib/time'
 import {
   PAGE_SIZES, POSSIBLE_STATUSES, SORT_FIELDS, defaultSortDirection,
@@ -266,6 +268,37 @@ function validateTrackingCreate(body: unknown): TrackingCreate | string {
 // ---------------------------------------------------------------------------
 // Accounts
 // ---------------------------------------------------------------------------
+
+// GET /admin/accounts, requirements/Account list.md: name contains (folded), ordered by folded name then id.
+function listAccounts(params: URLSearchParams): AccountListResponse | string {
+  for (const name of ['name', 'page', 'pageSize']) {
+    if (params.getAll(name).length > 1) return `${name} is given more than once`
+  }
+  const int = (name: string, fallback: number): number | string => {
+    const v = params.get(name)
+    if (v == null) return fallback
+    return /^-?\d+$/.test(v) ? Number(v) : `${name} must be an integer`
+  }
+  const page = int('page', 1)
+  if (typeof page === 'string') return page
+  if (page < 1) return 'page must be at least 1'
+  const pageSize = int('pageSize', 20)
+  if (typeof pageSize === 'string') return pageSize
+  if (!(PAGE_SIZES as readonly number[]).includes(pageSize)) return `pageSize must be one of ${PAGE_SIZES.join(', ')}`
+
+  const want = norm(params.get('name') ?? '')
+  const matches = db.accounts
+    .map((a) => ({ a, key: norm(a.name) }))
+    .filter(({ key }) => key.includes(want))
+    .sort((x, y) => (x.key !== y.key ? (x.key < y.key ? -1 : 1) : x.a.id < y.a.id ? -1 : x.a.id > y.a.id ? 1 : 0))
+
+  const pageCount = Math.ceil(matches.length / pageSize)
+  if (pageCount < page && !(pageCount === 0 && page === 1)) return `page ${page} is past the last page (${pageCount})`
+  const start = (page - 1) * pageSize
+  const accounts: AccountListItem[] = matches.slice(start, start + pageSize)
+    .map(({ a }) => ({ id: a.id, name: a.name, email: a.email, role: a.role }))
+  return { accounts, page, pageCount, pageSize }
+}
 function validateAccountCreate(body: unknown): AccountCreate | string {
   if (typeof body !== 'object' || body === null) return 'Body must be a JSON object'
   const b = body as Record<string, unknown>
@@ -293,7 +326,7 @@ export const handlers = [
       a.email.toLowerCase() === String(body?.email ?? '').toLowerCase() && a.password === body?.password)
     if (!account) return apiError(401, 'Invalid email or password')
     setSession(account.id)
-    const res: LoginSuccessResponse = { name: account.name, account_created: account.account_create_time, role: account.role }
+    const res: LoginSuccessResponse = { id: account.id, name: account.name, account_created: account.account_create_time, role: account.role }
     return HttpResponse.json(res)
   }),
 
@@ -307,7 +340,7 @@ export const handlers = [
     await delay(LATENCY_MS)
     const me = getSessionAccount()
     if (!me) return unauthorized()
-    const res: LoginSuccessResponse = { name: me.name, account_created: me.account_create_time, role: me.role }
+    const res: LoginSuccessResponse = { id: me.id, name: me.name, account_created: me.account_create_time, role: me.role }
     return HttpResponse.json(res)
   }),
 
@@ -371,6 +404,16 @@ export const handlers = [
     const account = db.accounts.find((a) => a.id === params.id)
     if (!account) return apiError(404, 'Account not found')
     const res: AccountPublic = { id: account.id, name: account.name }
+    return HttpResponse.json(res)
+  }),
+
+  http.get(`${base}/admin/accounts`, async ({ request }) => {
+    await delay(LATENCY_MS)
+    const me = getSessionAccount()
+    if (!me) return unauthorized()
+    if (me.role !== 'admin') return apiError(403, 'Admin role required')
+    const res = listAccounts(new URL(request.url).searchParams)
+    if (typeof res === 'string') return apiError(400, res)
     return HttpResponse.json(res)
   }),
 

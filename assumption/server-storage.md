@@ -17,6 +17,9 @@ not planned any more. The MySQL driver was never imported and is no longer in `g
   - Ids are `text` (UUIDv7 strings), so a malformed id in a URL is just "not found" and never a cast error.
   - Times are `timestamptz` holding UTC values at millisecond precision.
   - Email uniqueness is a unique index on `lower(email)` (case-insensitive).
+  - `accounts.name_fold` (migration 002) is the folded name for the account search. Rows that existed before
+    the migration get `''` and are filled by `backfillNameFold` when the store opens (names are never empty, so
+    `''` always means "not filled yet").
   - `sessions.user_id` has `ON DELETE CASCADE`: deleting an account deletes its sessions.
   - `creator_id` columns have **no foreign key**, because trackings and statuses must outlive the account
     that created them.

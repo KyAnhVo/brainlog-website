@@ -24,6 +24,35 @@ func (s *Server) handleAccountLookup(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, accountPublicDTO{ID: acc.ID, Name: acc.Name})
 }
 
+// GET /api/admin/accounts (admin only, 403 otherwise): name search, paginated.
+func (s *Server) handleListAccounts(w http.ResponseWriter, r *http.Request) {
+	q, err := parseAccountListQuery(r.URL.Query())
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	rows, total, err := s.store.ListAccounts(r.Context(), q.filter)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	pageCount := pageCountFor(total, q.pageSize)
+	if pastLastPage(q.page, pageCount) {
+		writeError(w, http.StatusBadRequest, "page is past the last page")
+		return
+	}
+	res := accountListResponse{
+		Accounts:  make([]accountListItemDTO, len(rows)), // [] rather than null when empty
+		Page:      q.page,
+		PageCount: pageCount,
+		PageSize:  q.pageSize,
+	}
+	for i, a := range rows {
+		res.Accounts[i] = accountListItemDTO{ID: a.ID, Name: a.Name, Email: a.Email, Role: string(a.Role)}
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
 type accountCreateRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`

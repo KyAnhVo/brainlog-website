@@ -1,12 +1,12 @@
 import {
-  Box, FormControl, InputLabel, MenuItem, Pagination, Select, Table, TableBody, TableCell, TableContainer,
-  TableHead, TableRow, TableSortLabel, Typography,
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, TableSortLabel, Typography,
 } from '@mui/material';
 import { Link, useNavigate } from '@tanstack/react-router';
+import PaginationBar from '@/components/PaginationBar';
 import StatusChip from '@/components/StatusChip';
 import { formatTime } from '@/lib/time';
 import {
-  PAGE_SIZES, defaultSortDirection,
+  defaultSortDirection,
   type PageSize, type SortDirection, type SortField, type TrackingListResponse,
 } from '@/lib/tracking';
 
@@ -100,27 +100,14 @@ export default function TrackingTable({
         </Table>
       </TableContainer>
 
-      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 2, mt: 2, flexWrap: 'wrap' }}>
-        <FormControl size="small" sx={{ minWidth: 120 }}>
-          <InputLabel id="page-size-label">Rows per page</InputLabel>
-          <Select
-            labelId="page-size-label"
-            label="Rows per page"
-            value={data.pageSize}
-            onChange={(e) => onPageSize(Number(e.target.value) as PageSize)}
-          >
-            {PAGE_SIZES.map((size) => <MenuItem key={size} value={size}>{size}</MenuItem>)}
-          </Select>
-        </FormControl>
-        <Pagination
-          count={data.pageCount}
-          page={data.page}
-          onChange={(_, page) => onPage(page)}
-          color="primary"
-          showFirstButton
-          showLastButton
-        />
-      </Box>
+      <PaginationBar
+        id="trackings"
+        page={data.page}
+        pageCount={data.pageCount}
+        pageSize={data.pageSize}
+        onPage={onPage}
+        onPageSize={onPageSize}
+      />
     </>
   )
 }

@@ -84,6 +84,7 @@ type trackingListResponse struct {
 }
 
 type loginSuccessResponse struct {
+	ID             string `json:"id"`
 	Name           string `json:"name"`
 	AccountCreated string `json:"account_created"`
 	Role           string `json:"role"`
@@ -92,6 +93,21 @@ type loginSuccessResponse struct {
 type accountPublicDTO struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+}
+
+// GET /api/admin/accounts
+type accountListItemDTO struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Email string `json:"email"`
+	Role  string `json:"role"`
+}
+
+type accountListResponse struct {
+	Accounts  []accountListItemDTO `json:"accounts"`
+	Page      int                  `json:"page"`
+	PageCount int                  `json:"pageCount"`
+	PageSize  int                  `json:"pageSize"`
 }
 
 type empty struct{}
@@ -155,6 +171,7 @@ func toTrackingDetails(t model.Tracking) trackingDetailsDTO {
 
 func toLoginSuccess(a model.Account) loginSuccessResponse {
 	return loginSuccessResponse{
+		ID:             a.ID,
 		Name:           a.Name,
 		AccountCreated: apitime.Format(a.CreateTime),
 		Role:           string(a.Role),

@@ -40,6 +40,7 @@ Login email matching is case-insensitive; the password must match exactly.
 | `GET /api/admin/tracking/:trackingNumber` | session | 200 `AdminTrackingResponse` · 401 · 404 |
 | `POST /api/admin/tracking/:trackingNumber/status` | session | 200 `Status` · 400 · 401 · 404 |
 | `GET /api/admin/account/:id` | session | 200 `AccountPublic` · 401 · 404 |
+| `GET /api/admin/accounts` | admin | 200 `AccountListResponse` · 400 · 401 · 403 |
 | `POST /api/admin/createAccount` | admin | 200 `AccountPublic` · 400 · 401 · 409 · 500 |
 | `POST /api/admin/deleteAccount` | admin | 200 `{}` · 400 · 401 · 404 |
 

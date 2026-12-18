@@ -46,7 +46,35 @@ func Open(ctx context.Context, dsn string) (*Store, error) {
 		pool.Close()
 		return nil, err
 	}
+	if err := backfillNameFold(ctx, pool); err != nil {
+		pool.Close()
+		return nil, err
+	}
 	return &Store{pool: pool}, nil
+}
+
+// backfillNameFold fills accounts.name_fold for rows created before migration 002. The fold
+// is computed in Go (textnorm), so SQL alone cannot do it. Names are never empty, so an empty
+// name_fold always means "not filled yet". Idempotent and cheap once done.
+func backfillNameFold(ctx context.Context, pool *pgxpool.Pool) error {
+	rows, err := pool.Query(ctx, `SELECT id, name FROM accounts WHERE name_fold = ''`)
+	if err != nil {
+		return fmt.Errorf("backfilling accounts.name_fold: %w", err)
+	}
+	type pending struct{ id, name string }
+	todo, err := pgx.CollectRows(rows, func(r pgx.CollectableRow) (pending, error) {
+		var p pending
+		return p, r.Scan(&p.id, &p.name)
+	})
+	if err != nil {
+		return fmt.Errorf("backfilling accounts.name_fold: %w", err)
+	}
+	for _, p := range todo {
+		if _, err := pool.Exec(ctx, `UPDATE accounts SET name_fold = $2 WHERE id = $1`, p.id, textnorm.Fold(p.name)); err != nil {
+			return fmt.Errorf("backfilling accounts.name_fold: %w", err)
+		}
+	}
+	return nil
 }
 
 func (s *Store) Close() { s.pool.Close() }
@@ -81,8 +109,8 @@ func scanAccount(row pgx.Row) (model.Account, error) {
 
 func (s *Store) CreateAccount(ctx context.Context, a model.Account) error {
 	_, err := s.pool.Exec(ctx,
-		`INSERT INTO accounts (`+accountCols+`) VALUES ($1, $2, $3, $4, $5, $6)`,
-		a.ID, a.Email, a.PasswordHashed, a.Name, a.CreateTime, string(a.Role))
+		`INSERT INTO accounts (`+accountCols+`, name_fold) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+		a.ID, a.Email, a.PasswordHashed, a.Name, a.CreateTime, string(a.Role), textnorm.Fold(a.Name))
 	if isUniqueViolation(err) {
 		return store.ErrConflict
 	}
@@ -96,6 +124,37 @@ func (s *Store) AccountByID(ctx context.Context, id string) (model.Account, erro
 func (s *Store) AccountByEmail(ctx context.Context, email string) (model.Account, error) {
 	return scanAccount(s.pool.QueryRow(ctx,
 		`SELECT `+accountCols+` FROM accounts WHERE lower(email) = lower($1)`, strings.TrimSpace(email)))
+}
+
+func (s *Store) ListAccounts(ctx context.Context, f store.AccountFilter) ([]model.Account, int, error) {
+	want := textnorm.Fold(f.Name)
+	var out []model.Account
+	var total int
+	// One read-only snapshot so the page and the count agree.
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM accounts WHERE strpos(name_fold, $1) > 0`, want).Scan(&total); err != nil {
+			return err
+		}
+		// COLLATE "C" (byte order) matches memstore's code-point order.
+		rows, err := tx.Query(ctx, `SELECT `+accountCols+` FROM accounts WHERE strpos(name_fold, $1) > 0
+			ORDER BY name_fold COLLATE "C", id COLLATE "C" LIMIT $2 OFFSET $3`, want, f.Limit, f.Offset)
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			a, err := scanAccount(rows)
+			if err != nil {
+				return err
+			}
+			out = append(out, a)
+		}
+		return rows.Err()
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	return out, total, nil
 }
 
 // Sessions are removed by ON DELETE CASCADE.

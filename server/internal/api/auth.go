@@ -107,11 +107,21 @@ func (s *Server) requireSession(next http.HandlerFunc) http.Handler {
 	})
 }
 
-// requireAdmin answers 401 for non-admins, as the account endpoints specify.
+// requireAdmin answers 401 for non-admins, as the create/delete account endpoints specify.
 func (s *Server) requireAdmin(next http.HandlerFunc) http.Handler {
+	return s.requireRole(next, http.StatusUnauthorized)
+}
+
+// requireAdminForbidden answers 403 for non-admins (requirements/Account list.md). The admin
+// client treats a 401 from a query as an expired session, so read endpoints must not use 401 here.
+func (s *Server) requireAdminForbidden(next http.HandlerFunc) http.Handler {
+	return s.requireRole(next, http.StatusForbidden)
+}
+
+func (s *Server) requireRole(next http.HandlerFunc, deniedStatus int) http.Handler {
 	return s.requireSession(func(w http.ResponseWriter, r *http.Request) {
 		if currentAccount(r.Context()).Role != model.RoleAdmin {
-			writeError(w, http.StatusUnauthorized, "Admin role required")
+			writeError(w, deniedStatus, "Admin role required")
 			return
 		}
 		next(w, r)

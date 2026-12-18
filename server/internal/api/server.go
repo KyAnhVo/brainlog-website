@@ -68,6 +68,7 @@ func New(cfg Config) http.Handler {
 
 	// Admin accounts.
 	mux.Handle("GET /api/admin/account/{id}", s.requireSession(s.handleAccountLookup))
+	mux.Handle("GET /api/admin/accounts", s.requireAdminForbidden(s.handleListAccounts))
 	mux.Handle("POST /api/admin/createAccount", s.requireAdmin(s.handleCreateAccount))
 	mux.Handle("POST /api/admin/deleteAccount", s.requireAdmin(s.handleDeleteAccount))
 

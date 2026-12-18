@@ -43,8 +43,8 @@ func (s *Server) handleListTrackings(w http.ResponseWriter, r *http.Request) {
 		s.internalError(w, r, err)
 		return
 	}
-	pageCount := (total + q.pageSize - 1) / q.pageSize
-	if pageCount < q.page && !(pageCount == 0 && q.page == 1) {
+	pageCount := pageCountFor(total, q.pageSize)
+	if pastLastPage(q.page, pageCount) {
 		writeError(w, http.StatusBadRequest, "page is past the last page")
 		return
 	}
