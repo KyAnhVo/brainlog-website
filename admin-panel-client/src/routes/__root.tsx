@@ -3,6 +3,7 @@ import { Link, Outlet, createRootRouteWithContext, useNavigate } from '@tanstack
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 import { useMutation, useQuery, type QueryClient } from '@tanstack/react-query'
 import { AppBar, Box, Button, Chip, Toolbar, Typography } from '@mui/material';
+import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import LogoutIcon from '@mui/icons-material/Logout';
 
 import logo from '@/assets/logo.png';
@@ -85,7 +86,17 @@ function NavBar() {
                 {page.name}
               </Button>
             ))}
-            <Typography variant="body2" sx={{ ml: 2 }}>{me.name}</Typography>
+            <Button
+              component={Link}
+              to="/account"
+              color="inherit"
+              startIcon={<AccountCircleIcon />}
+              aria-label={`My account (${me.name})`}
+              sx={{ ml: 2, textTransform: 'none' }}
+              activeProps={{ style: { textDecoration: 'underline', textUnderlineOffset: 6 } }}
+            >
+              {me.name}
+            </Button>
             <Chip
               label={me.role}
               size="small"

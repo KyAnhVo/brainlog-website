@@ -157,6 +157,38 @@ func (s *Store) ListAccounts(ctx context.Context, f store.AccountFilter) ([]mode
 	return out, total, nil
 }
 
+func (s *Store) UpdateAccount(ctx context.Context, id string, u store.AccountUpdate, keep ids.SessionID) (model.Account, error) {
+	var nameFold *string
+	if u.Name != nil {
+		f := textnorm.Fold(*u.Name)
+		nameFold = &f
+	}
+	var a model.Account
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var err error
+		a, err = scanAccount(tx.QueryRow(ctx, `
+			UPDATE accounts SET
+				name = coalesce($2, name),
+				name_fold = coalesce($3, name_fold),
+				email = coalesce($4, email),
+				password_hashed = coalesce($5, password_hashed)
+			WHERE id = $1
+			RETURNING `+accountCols, id, u.Name, nameFold, u.Email, u.PasswordHashed))
+		if err != nil || u.PasswordHashed == nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM sessions WHERE user_id = $1 AND session_id <> $2`, id, keep[:])
+		return err
+	})
+	if isUniqueViolation(err) {
+		return model.Account{}, store.ErrConflict
+	}
+	if err != nil {
+		return model.Account{}, err
+	}
+	return a, nil
+}
+
 // Sessions are removed by ON DELETE CASCADE.
 func (s *Store) DeleteAccountByID(ctx context.Context, id string) error {
 	return expectOne(s.pool.Exec(ctx, `DELETE FROM accounts WHERE id = $1`, id))

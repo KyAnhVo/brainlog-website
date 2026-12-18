@@ -7,6 +7,7 @@ import (
 
 	"github.com/KyAnhVo/brainlog-website/server/internal/account"
 	"github.com/KyAnhVo/brainlog-website/server/internal/model"
+	"github.com/KyAnhVo/brainlog-website/server/internal/password"
 	"github.com/KyAnhVo/brainlog-website/server/internal/store"
 )
 
@@ -48,7 +49,7 @@ func (s *Server) handleListAccounts(w http.ResponseWriter, r *http.Request) {
 		PageSize:  q.pageSize,
 	}
 	for i, a := range rows {
-		res.Accounts[i] = accountListItemDTO{ID: a.ID, Name: a.Name, Email: a.Email, Role: string(a.Role)}
+		res.Accounts[i] = toAccountListItem(a)
 	}
 	writeJSON(w, http.StatusOK, res)
 }
@@ -94,6 +95,95 @@ func (s *Server) handleCreateAccount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, accountPublicDTO{ID: acc.ID, Name: acc.Name})
+}
+
+type accountUpdateRequest struct {
+	ID              string  `json:"id"`
+	CurrentPassword string  `json:"currentPassword"` // the caller's, also when an admin edits someone else
+	Name            *string `json:"name"`
+	Email           *string `json:"email"`
+	NewPassword     *string `json:"newPassword"`
+}
+
+// validateAccountUpdate returns the name and email changes, or a client-facing message.
+// The new password is only checked; hashing it is left until the caller is verified.
+func validateAccountUpdate(req accountUpdateRequest) (store.AccountUpdate, string) {
+	var u store.AccountUpdate
+	if req.ID == "" {
+		return u, "id must not be empty"
+	}
+	if req.CurrentPassword == "" {
+		return u, "currentPassword must not be empty"
+	}
+	if req.Name == nil && req.Email == nil && req.NewPassword == nil {
+		return u, "Nothing to change: provide name, email or newPassword"
+	}
+	if req.Name != nil {
+		name, msg := account.ValidateName(*req.Name)
+		if msg != "" {
+			return u, msg
+		}
+		u.Name = &name
+	}
+	if req.Email != nil {
+		email, msg := account.ValidateEmail(*req.Email)
+		if msg != "" {
+			return u, msg
+		}
+		u.Email = &email
+	}
+	if req.NewPassword != nil {
+		if msg := account.ValidatePassword(*req.NewPassword); msg != "" {
+			return u, msg
+		}
+	}
+	return u, ""
+}
+
+// POST /api/admin/updateAccount (requirements/Account update.md): own account for everyone, any
+// account for admins. Refusals are 403, because clients read a 401 as an expired session.
+func (s *Server) handleUpdateAccount(w http.ResponseWriter, r *http.Request) {
+	var req accountUpdateRequest
+	if err := decodeJSON(w, r, &req); err != nil {
+		writeDecodeError(w, err)
+		return
+	}
+	u, msg := validateAccountUpdate(req)
+	if msg != "" {
+		writeError(w, http.StatusBadRequest, msg)
+		return
+	}
+	me := currentAccount(r.Context())
+	if req.ID != me.ID && me.Role != model.RoleAdmin {
+		writeError(w, http.StatusForbidden, "You can only change your own account")
+		return
+	}
+	ok, err := password.Verify(req.CurrentPassword, me.PasswordHashed)
+	if err != nil {
+		s.internalError(w, r, err)
+		return
+	}
+	if !ok {
+		writeError(w, http.StatusForbidden, "Current password is incorrect")
+		return
+	}
+	if req.NewPassword != nil {
+		hash := password.Hash(*req.NewPassword)
+		u.PasswordHashed = &hash
+	}
+	// requireSession already accepted this cookie. The caller's session is the one kept.
+	sid, _ := sessionIDFromRequest(r)
+	acc, err := s.store.UpdateAccount(r.Context(), req.ID, u, sid)
+	switch {
+	case errors.Is(err, store.ErrNotFound):
+		writeError(w, http.StatusNotFound, "Account not found")
+	case errors.Is(err, store.ErrConflict):
+		writeError(w, http.StatusConflict, "An account with this email already exists")
+	case err != nil:
+		s.internalError(w, r, err)
+	default:
+		writeJSON(w, http.StatusOK, toAccountListItem(acc))
+	}
 }
 
 type accountDeleteRequest struct {

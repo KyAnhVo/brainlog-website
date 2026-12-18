@@ -51,11 +51,19 @@ type AccountFilter struct {
 	Offset, Limit int
 }
 
+// AccountUpdate changes the non-nil fields of an account.
+type AccountUpdate struct {
+	Name, Email, PasswordHashed *string
+}
+
 type Store interface {
 	// Accounts. Emails are unique case-insensitively.
 	CreateAccount(ctx context.Context, a model.Account) error // ErrConflict on duplicate email or id
 	AccountByID(ctx context.Context, id string) (model.Account, error)
 	AccountByEmail(ctx context.Context, email string) (model.Account, error)
+	// UpdateAccount returns the updated account. A password change also deletes every session of the
+	// account except keep. ErrNotFound if there is no such account, ErrConflict on a duplicate email.
+	UpdateAccount(ctx context.Context, id string, u AccountUpdate, keep ids.SessionID) (model.Account, error)
 	// DeleteAccount* also delete every session of the account.
 	DeleteAccountByID(ctx context.Context, id string) error
 	DeleteAccountByEmail(ctx context.Context, email string) error

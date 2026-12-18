@@ -1,12 +1,14 @@
 import {
-  Box, Button, Card, CardContent, Chip, LinearProgress, Stack, Table, TableBody, TableCell, TableContainer, TableHead,
-  TableRow, TextField, Typography,
+  Box, Button, Card, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, LinearProgress, Stack, Table,
+  TableBody, TableCell, TableContainer, TableHead, TableRow, TextField, Typography,
 } from '@mui/material';
+import EditIcon from '@mui/icons-material/Edit';
 import PersonRemoveIcon from '@mui/icons-material/PersonRemove';
 import SearchIcon from '@mui/icons-material/Search';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import React, { useState } from 'react';
 
+import AccountEditForm from '@/components/AccountEditForm';
 import ErrorAlert from '@/components/ErrorAlert';
 import PaginationBar from '@/components/PaginationBar';
 import { api } from '@/lib/api';
@@ -64,6 +66,7 @@ export default function AccountList({
   onDelete: (row: AccountListItem) => void,
 }) {
   const { data: me } = useQuery(meQueryOptions);
+  const [editing, setEditing] = useState<AccountListItem | null>(null);
   // Runs on load with no name: lists every account.
   const { data, error, isFetching } = useQuery({
     queryKey: accountListQueryKey(search),
@@ -118,7 +121,10 @@ export default function AccountList({
                       </TableCell>
                       <TableCell>{a.email}</TableCell>
                       <TableCell sx={{ fontFamily: 'monospace', fontSize: '0.8rem', whiteSpace: 'nowrap' }}>{a.id}</TableCell>
-                      <TableCell align="right">
+                      <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                        <Button size="small" startIcon={<EditIcon />} onClick={() => setEditing(a)}>
+                          Edit
+                        </Button>
                         <Button size="small" color="error" startIcon={<PersonRemoveIcon />} onClick={() => onDelete(a)}>
                           Delete
                         </Button>
@@ -138,6 +144,18 @@ export default function AccountList({
             />
           </>
         ) : null}
+        {editing && (
+          <Dialog open onClose={() => setEditing(null)} fullWidth maxWidth="sm">
+            <DialogTitle>Edit {editing.name}</DialogTitle>
+            {/* The divider's padding keeps the first field's floating label from being clipped. */}
+            <DialogContent dividers>
+              <AccountEditForm key={editing.id} account={editing} isSelf={editing.id === me?.id} />
+            </DialogContent>
+            <DialogActions>
+              <Button onClick={() => setEditing(null)}>Close</Button>
+            </DialogActions>
+          </Dialog>
+        )}
       </CardContent>
     </Card>
   );

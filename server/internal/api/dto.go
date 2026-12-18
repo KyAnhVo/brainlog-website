@@ -93,6 +93,7 @@ type trackingListResponse struct {
 type loginSuccessResponse struct {
 	ID             string `json:"id"`
 	Name           string `json:"name"`
+	Email          string `json:"email"`
 	AccountCreated string `json:"account_created"`
 	Role           string `json:"role"`
 }
@@ -108,6 +109,10 @@ type accountListItemDTO struct {
 	Name  string `json:"name"`
 	Email string `json:"email"`
 	Role  string `json:"role"`
+}
+
+func toAccountListItem(a model.Account) accountListItemDTO {
+	return accountListItemDTO{ID: a.ID, Name: a.Name, Email: a.Email, Role: string(a.Role)}
 }
 
 type accountListResponse struct {
@@ -180,6 +185,7 @@ func toLoginSuccess(a model.Account) loginSuccessResponse {
 	return loginSuccessResponse{
 		ID:             a.ID,
 		Name:           a.Name,
+		Email:          a.Email,
 		AccountCreated: apitime.Format(a.CreateTime),
 		Role:           string(a.Role),
 	}

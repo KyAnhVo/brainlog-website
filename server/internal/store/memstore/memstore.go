@@ -80,6 +80,36 @@ func (s *Store) AccountByEmail(_ context.Context, email string) (model.Account, 
 	return s.accounts[id], nil
 }
 
+func (s *Store) UpdateAccount(_ context.Context, id string, u store.AccountUpdate, keep ids.SessionID) (model.Account, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a, ok := s.accounts[id]
+	if !ok {
+		return model.Account{}, store.ErrNotFound
+	}
+	if u.Email != nil {
+		if owner, taken := s.byEmail[emailKey(*u.Email)]; taken && owner != id {
+			return model.Account{}, store.ErrConflict
+		}
+		delete(s.byEmail, emailKey(a.Email))
+		s.byEmail[emailKey(*u.Email)] = id
+		a.Email = *u.Email
+	}
+	if u.Name != nil {
+		a.Name = *u.Name
+	}
+	if u.PasswordHashed != nil {
+		a.PasswordHashed = *u.PasswordHashed
+		for sid, sess := range s.sessions {
+			if sess.UserID == id && sid != keep {
+				delete(s.sessions, sid)
+			}
+		}
+	}
+	s.accounts[id] = a
+	return a, nil
+}
+
 func (s *Store) DeleteAccountByID(_ context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

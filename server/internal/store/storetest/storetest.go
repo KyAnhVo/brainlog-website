@@ -66,6 +66,7 @@ func Run(t *testing.T, newStore func(t *testing.T) store.Store) {
 	t.Run("Pagination", func(t *testing.T) { testPagination(t, newStore(t)) })
 	t.Run("RoundTrip", func(t *testing.T) { testRoundTrip(t, newStore(t)) })
 	t.Run("Accounts", func(t *testing.T) { testAccounts(t, newStore(t)) })
+	t.Run("UpdateAccount", func(t *testing.T) { testUpdateAccount(t, newStore(t)) })
 	t.Run("Sessions", func(t *testing.T) { testSessions(t, newStore(t)) })
 	t.Run("ListAccounts", func(t *testing.T) { testListAccounts(t, newStore(t)) })
 }
@@ -274,6 +275,71 @@ func testAccounts(t *testing.T, s store.Store) {
 	}
 	if err := s.DeleteAccountByID(ctx, "u1"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("second delete: %v", err)
+	}
+}
+
+func testUpdateAccount(t *testing.T, s store.Store) {
+	ctx := context.Background()
+	p := func(v string) *string { return &v }
+	want := model.Account{ID: "u1", Email: "a@x.test", PasswordHashed: "h", Name: "A", CreateTime: at(0), Role: model.RoleAdmin}
+	other := model.Account{ID: "u2", Email: "b@x.test", PasswordHashed: "h", Name: "B", CreateTime: at(0), Role: model.RoleUser}
+	keep, drop, others := ids.NewSessionID(), ids.NewSessionID(), ids.NewSessionID()
+	for _, a := range []model.Account{want, other} {
+		if err := s.CreateAccount(ctx, a); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id, user := range map[ids.SessionID]string{keep: "u1", drop: "u1", others: "u2"} {
+		if err := s.CreateSession(ctx, model.Session{ID: id, UserID: user, StartTime: at(0), EndsTime: at(720), IsValid: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	update := func(u store.AccountUpdate) {
+		t.Helper()
+		got, err := s.UpdateAccount(ctx, "u1", u, keep)
+		if err != nil || got != want {
+			t.Fatalf("update = %+v %v, want %+v", got, err, want)
+		}
+		if got, err := s.AccountByID(ctx, "u1"); err != nil || got != want {
+			t.Fatalf("stored = %+v %v, want %+v", got, err, want)
+		}
+	}
+
+	if _, err := s.UpdateAccount(ctx, "nope", store.AccountUpdate{Name: p("X")}, keep); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("missing account: %v", err)
+	}
+	// A conflict changes nothing, not even the other fields or the sessions.
+	if _, err := s.UpdateAccount(ctx, "u1", store.AccountUpdate{Name: p("X"), Email: p("B@x.TEST"), PasswordHashed: p("x")}, keep); !errors.Is(err, store.ErrConflict) {
+		t.Fatalf("duplicate email: %v", err)
+	}
+	want.Name = "Đức"
+	update(store.AccountUpdate{Name: p("Đức")})
+	if rows, _, err := s.ListAccounts(ctx, store.AccountFilter{Name: "duc", Limit: 10}); err != nil || len(rows) != 1 || rows[0] != want {
+		t.Fatalf("search by new name: %+v %v", rows, err)
+	}
+	want.Email = "A@x.test" // only the case differs from the account's own email
+	update(store.AccountUpdate{Email: p("A@x.test")})
+	want.Email = "new@x.test"
+	update(store.AccountUpdate{Email: p("new@x.test")})
+	if got, err := s.AccountByEmail(ctx, "NEW@x.test"); err != nil || got != want {
+		t.Fatalf("by new email: %+v %v", got, err)
+	}
+	if _, err := s.AccountByEmail(ctx, "a@x.test"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("old email still works: %v", err)
+	}
+	if _, err := s.SessionByID(ctx, drop); err != nil {
+		t.Fatalf("name or email change ended a session: %v", err)
+	}
+
+	want.PasswordHashed = "h2"
+	update(store.AccountUpdate{PasswordHashed: p("h2")})
+	if _, err := s.SessionByID(ctx, drop); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("session survived a password change: %v", err)
+	}
+	for _, id := range []ids.SessionID{keep, others} {
+		if _, err := s.SessionByID(ctx, id); err != nil {
+			t.Fatalf("password change ended the wrong session: %v", err)
+		}
 	}
 }
 

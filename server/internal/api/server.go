@@ -70,6 +70,7 @@ func New(cfg Config) http.Handler {
 	mux.Handle("GET /api/admin/account/{id}", s.requireSession(s.handleAccountLookup))
 	mux.Handle("GET /api/admin/accounts", s.requireAdminForbidden(s.handleListAccounts))
 	mux.Handle("POST /api/admin/createAccount", s.requireAdmin(s.handleCreateAccount))
+	mux.Handle("POST /api/admin/updateAccount", s.requireSession(s.handleUpdateAccount))
 	mux.Handle("POST /api/admin/deleteAccount", s.requireAdmin(s.handleDeleteAccount))
 
 	// Anything else under /api is a JSON 404, so clients always get an ApiError.

@@ -1,7 +1,8 @@
 import { delay, http, HttpResponse } from 'msw'
 import { base, type ApiError } from '@/lib/api'
 import type {
-  AccountCreate, AccountListItem, AccountListResponse, AccountPublic, Login, LoginSuccessResponse,
+  AccountCreate, AccountListItem, AccountListResponse, AccountPublic, AccountUpdate, Login,
+  LoginSuccessResponse,
 } from '@/lib/account'
 import { isValidTime, type Time } from '@/lib/time'
 import {
@@ -335,7 +336,7 @@ export const handlers = [
       a.email.toLowerCase() === String(body?.email ?? '').toLowerCase() && a.password === body?.password)
     if (!account) return apiError(401, 'Invalid email or password')
     setSession(account.id)
-    const res: LoginSuccessResponse = { id: account.id, name: account.name, account_created: account.account_create_time, role: account.role }
+    const res: LoginSuccessResponse = { id: account.id, name: account.name, email: account.email, account_created: account.account_create_time, role: account.role }
     return HttpResponse.json(res)
   }),
 
@@ -349,7 +350,7 @@ export const handlers = [
     await delay(LATENCY_MS)
     const me = getSessionAccount()
     if (!me) return unauthorized()
-    const res: LoginSuccessResponse = { id: me.id, name: me.name, account_created: me.account_create_time, role: me.role }
+    const res: LoginSuccessResponse = { id: me.id, name: me.name, email: me.email, account_created: me.account_create_time, role: me.role }
     return HttpResponse.json(res)
   }),
 
@@ -440,6 +441,33 @@ export const handlers = [
     const account: MockAccount = { ...input, id: uuidv7(), account_create_time: new Date().toISOString() }
     db.accounts.push(account)
     const res: AccountPublic = { id: account.id, name: account.name }
+    return HttpResponse.json(res)
+  }),
+
+  // requirements/Account update.md. The mock has one session per browser, so none are ended here.
+  http.post(`${base}/admin/updateAccount`, async ({ request }) => {
+    await delay(LATENCY_MS)
+    const me = getSessionAccount()
+    if (!me) return unauthorized()
+    const b = await request.json().catch(() => null) as Partial<AccountUpdate> | null
+    if (!b?.id || !b.currentPassword) return apiError(400, 'id and currentPassword must not be empty')
+    if (b.name === undefined && b.email === undefined && b.newPassword === undefined) {
+      return apiError(400, 'Nothing to change: provide name, email or newPassword')
+    }
+    if (b.id !== me.id && me.role !== 'admin') return apiError(403, 'You can only change your own account')
+    if (b.currentPassword !== me.password) return apiError(403, 'Current password is incorrect')
+    const target = db.accounts.find((a) => a.id === b.id)
+    if (!target) return apiError(404, 'Account not found')
+    const next = validateAccountCreate({
+      name: b.name ?? target.name, email: b.email ?? target.email,
+      password: b.newPassword ?? target.password, role: target.role,
+    })
+    if (typeof next === 'string') return apiError(400, next)
+    if (db.accounts.some((a) => a.id !== target.id && a.email.toLowerCase() === next.email.toLowerCase())) {
+      return apiError(409, 'An account with this email already exists')
+    }
+    Object.assign(target, next)
+    const res: AccountListItem = { id: target.id, name: target.name, email: target.email, role: target.role }
     return HttpResponse.json(res)
   }),
 

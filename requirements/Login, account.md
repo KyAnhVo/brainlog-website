@@ -44,6 +44,7 @@ If login is valid, we return `200`, a cookie with randomly generated 128 bits of
 type LoginSuccessResponse = {
 	id: string,  // added by Account list.md, so the client can recognise its own account
 	name: string,
+	email: string,  // added by Account update.md, so users can see and change their own
 	account_created: Time,
 	role: "admin" | "user",
 };

@@ -13,6 +13,7 @@ The server implements every endpoint the admin client uses, including the ones m
 | `GET /api/admin/tracking`, `POST /api/admin/tracking`, `GET /api/admin/tracking/{n}`, `POST /api/admin/tracking/{n}/status` | session (any role) |
 | `GET /api/admin/account/{id}` | session (any role) |
 | `POST /api/admin/createAccount`, `POST /api/admin/deleteAccount` | admin, otherwise **401** as the spec says |
+| `POST /api/admin/updateAccount` | session; another account's id needs admin, otherwise **403** (`requirements/Account update.md`) |
 | `GET /api/admin/accounts` | admin, otherwise **403** (`requirements/Account list.md`: a 401 from a query would log the client out) |
 
 - **Any role may add statuses and view all trackings.** The spec restricts only `/accounts` to admins.

@@ -9,8 +9,9 @@ import React, { useRef, useState } from 'react';
 
 import logo from '@/assets/logo.png';
 import { api, type ApiError } from '@/lib/api';
-import type {
-  AccountCreate, AccountDelete, AccountListItem, AccountListQuery, AccountListResponse, AccountPublic, Role,
+import {
+  MIN_PASSWORD_LENGTH, type AccountCreate, type AccountDelete, type AccountListItem, type AccountListQuery,
+  type AccountListResponse, type AccountPublic, type Role,
 } from '@/lib/account';
 import { meQueryKey } from '@/lib/auth';
 import { PAGE_SIZES, type PageSize } from '@/lib/tracking';
@@ -33,8 +34,6 @@ export const Route = createFileRoute('/_authed/accounts')({
   },
   component: RouteComponent,
 })
-
-const MIN_PASSWORD_LENGTH = 8
 
 // State of the Delete Account form, kept in the page so a row of the account table can fill it.
 type DeleteForm = {

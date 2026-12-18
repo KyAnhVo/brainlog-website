@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthedRouteImport } from './routes/_authed'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as AuthedAccountRouteImport } from './routes/_authed/account'
 import { Route as AuthedAccountsRouteImport } from './routes/_authed/accounts'
 import { Route as AuthedTrackingIndexRouteImport } from './routes/_authed/tracking/index'
 import { Route as AuthedTrackingTrackingNumberRouteImport } from './routes/_authed/tracking/$trackingNumber'
@@ -30,6 +31,11 @@ const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthedAccountRoute = AuthedAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AuthedRoute,
 } as any)
 const AuthedAccountsRoute = AuthedAccountsRouteImport.update({
   id: '/accounts',
@@ -56,6 +62,7 @@ const AuthedTrackingNewRoute = AuthedTrackingNewRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/account': typeof AuthedAccountRoute
   '/accounts': typeof AuthedAccountsRoute
   '/tracking/$trackingNumber': typeof AuthedTrackingTrackingNumberRoute
   '/tracking/new': typeof AuthedTrackingNewRoute
@@ -64,6 +71,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/login': typeof LoginRoute
+  '/account': typeof AuthedAccountRoute
   '/accounts': typeof AuthedAccountsRoute
   '/tracking/$trackingNumber': typeof AuthedTrackingTrackingNumberRoute
   '/tracking/new': typeof AuthedTrackingNewRoute
@@ -74,6 +82,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authed': typeof AuthedRouteWithChildren
   '/login': typeof LoginRoute
+  '/_authed/account': typeof AuthedAccountRoute
   '/_authed/accounts': typeof AuthedAccountsRoute
   '/_authed/tracking/$trackingNumber': typeof AuthedTrackingTrackingNumberRoute
   '/_authed/tracking/new': typeof AuthedTrackingNewRoute
@@ -84,6 +93,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/login'
+    | '/account'
     | '/accounts'
     | '/tracking/$trackingNumber'
     | '/tracking/new'
@@ -92,6 +102,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/login'
+    | '/account'
     | '/accounts'
     | '/tracking/$trackingNumber'
     | '/tracking/new'
@@ -101,6 +112,7 @@ export interface FileRouteTypes {
     | '/'
     | '/_authed'
     | '/login'
+    | '/_authed/account'
     | '/_authed/accounts'
     | '/_authed/tracking/$trackingNumber'
     | '/_authed/tracking/new'
@@ -136,6 +148,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authed/account': {
+      id: '/_authed/account'
+      path: '/account'
+      fullPath: '/account'
+      preLoaderRoute: typeof AuthedAccountRouteImport
+      parentRoute: typeof AuthedRoute
+    }
     '/_authed/accounts': {
       id: '/_authed/accounts'
       path: '/accounts'
@@ -168,6 +187,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthedRouteChildren {
+  AuthedAccountRoute: typeof AuthedAccountRoute
   AuthedAccountsRoute: typeof AuthedAccountsRoute
   AuthedTrackingTrackingNumberRoute: typeof AuthedTrackingTrackingNumberRoute
   AuthedTrackingNewRoute: typeof AuthedTrackingNewRoute
@@ -175,6 +195,7 @@ interface AuthedRouteChildren {
 }
 
 const AuthedRouteChildren: AuthedRouteChildren = {
+  AuthedAccountRoute: AuthedAccountRoute,
   AuthedAccountsRoute: AuthedAccountsRoute,
   AuthedTrackingTrackingNumberRoute: AuthedTrackingTrackingNumberRoute,
   AuthedTrackingNewRoute: AuthedTrackingNewRoute,

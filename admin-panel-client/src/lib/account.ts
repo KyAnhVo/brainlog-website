@@ -12,6 +12,7 @@ type Login = {
 type LoginSuccessResponse = {
   id: string,  // requirements/Account list.md
   name: string,
+  email: string,  // requirements/Account update.md
   account_created: Time,
   role: Role,
 }
@@ -23,6 +24,18 @@ type AccountCreate = {
   name: string,
   role: Role,
 }
+
+// POST /api/admin/updateAccount -> AccountListItem, requirements/Account update.md
+type AccountUpdate = {
+  id: string,
+  currentPassword: string,  // the caller's, also when an admin edits someone else
+  // At least one of these; omitted means unchanged.
+  name?: string,
+  email?: string,
+  newPassword?: string,
+}
+
+const MIN_PASSWORD_LENGTH = 8
 
 // ASSUMED path: POST /api/admin/deleteAccount
 type AccountDelete = { email: string } | { id: string }
@@ -55,7 +68,8 @@ type AccountListQuery = {
   pageSize?: PageSize,
 }
 
+export { MIN_PASSWORD_LENGTH }
 export type {
-  AccountCreate, AccountDelete, AccountListItem, AccountListQuery, AccountListResponse, AccountPublic, Login,
-  LoginSuccessResponse, Role,
+  AccountCreate, AccountDelete, AccountListItem, AccountListQuery, AccountListResponse, AccountPublic,
+  AccountUpdate, Login, LoginSuccessResponse, Role,
 }

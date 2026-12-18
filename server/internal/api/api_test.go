@@ -492,6 +492,79 @@ func TestAccounts(t *testing.T) {
 	expect(t, e.do(e.browser(), "POST", "/api/admin/login", map[string]string{"email": "admin@brainlog.test", "password": "Admin123!"}), 401)
 }
 
+func TestUpdateAccount(t *testing.T) {
+	e := newEnv(t)
+	const path = "/api/admin/updateAccount"
+	const adminPw, staffPw = "Admin123!", "Staff123!"
+	admin, admin2 := e.login("admin@brainlog.test", adminPw), e.login("admin@brainlog.test", adminPw)
+	staff, staff2 := e.login("staff@brainlog.test", staffPw), e.login("staff@brainlog.test", staffPw)
+	tryLogin := func(email, pw string) int {
+		return e.do(e.browser(), "POST", "/api/admin/login", map[string]string{"email": email, "password": pw}).status
+	}
+	me := func(c *http.Client) int { return e.do(c, "GET", "/api/admin/me", nil).status }
+	type m = map[string]any
+
+	if r := e.do(staff, "GET", "/api/admin/me", nil); r.body["email"] != "staff@brainlog.test" {
+		t.Fatalf("me = %s", r.raw)
+	}
+
+	for name, c := range map[string]struct {
+		client *http.Client
+		body   m
+		status int
+	}{
+		"no session":          {e.browser(), m{"id": seed.Binh, "currentPassword": staffPw, "name": "X"}, 401},
+		"no id":               {staff, m{"currentPassword": staffPw, "name": "X"}, 400},
+		"no password":         {staff, m{"id": seed.Binh, "name": "X"}, 400},
+		"no change":           {staff, m{"id": seed.Binh, "currentPassword": staffPw}, 400},
+		"blank name":          {staff, m{"id": seed.Binh, "currentPassword": staffPw, "name": "  "}, 400},
+		"bad email":           {staff, m{"id": seed.Binh, "currentPassword": staffPw, "email": "nope"}, 400},
+		"short new password":  {staff, m{"id": seed.Binh, "currentPassword": staffPw, "newPassword": "short"}, 400},
+		"role not accepted":   {staff, m{"id": seed.Binh, "currentPassword": staffPw, "role": "admin"}, 400},
+		"wrong password":      {staff, m{"id": seed.Binh, "currentPassword": "wrong-one", "name": "X"}, 403},
+		"user edits other":    {staff, m{"id": seed.Alice, "currentPassword": staffPw, "name": "X"}, 403},
+		"user probes id":      {staff, m{"id": "nope", "currentPassword": staffPw, "name": "X"}, 403},
+		"target's password":   {admin, m{"id": seed.Binh, "currentPassword": staffPw, "name": "X"}, 403},
+		"admin, missing id":   {admin, m{"id": "nope", "currentPassword": adminPw, "name": "X"}, 404},
+		"email already taken": {staff, m{"id": seed.Binh, "currentPassword": staffPw, "email": "ADMIN@brainlog.test"}, 409},
+	} {
+		if r := e.do(c.client, "POST", path, c.body); r.status != c.status {
+			t.Errorf("%s: %d, want %d: %s", name, r.status, c.status, r.raw)
+		}
+	}
+
+	// Own name and email: nobody is logged out, and only the new email works for login.
+	r := e.do(staff, "POST", path, m{"id": seed.Binh, "currentPassword": staffPw, "name": " Binh T ", "email": "binh@brainlog.test"})
+	expect(t, r, 200)
+	if want := (m{"id": seed.Binh, "name": "Binh T", "email": "binh@brainlog.test", "role": "user"}); !reflect.DeepEqual(r.body, want) {
+		t.Fatalf("updated = %v, want %v", r.body, want)
+	}
+	if me(staff) != 200 || me(staff2) != 200 {
+		t.Fatal("a name or email change ended a session")
+	}
+	if tryLogin("staff@brainlog.test", staffPw) != 401 || tryLogin("binh@brainlog.test", staffPw) != 200 {
+		t.Fatal("login must use the new email only")
+	}
+
+	// Own password: this session stays, the others end.
+	expect(t, e.do(staff, "POST", path, m{"id": seed.Binh, "currentPassword": staffPw, "newPassword": "Changed-1"}), 200)
+	if me(staff) != 200 || me(staff2) != 401 {
+		t.Fatal("a password change must end the other sessions only")
+	}
+	if tryLogin("binh@brainlog.test", staffPw) != 401 || tryLogin("binh@brainlog.test", "Changed-1") != 200 {
+		t.Fatal("login must use the new password only")
+	}
+
+	// An admin resets someone else's password: all of that user's sessions end, none of the admin's.
+	expect(t, e.do(admin, "POST", path, m{"id": seed.Binh, "currentPassword": adminPw, "newPassword": "Changed-2"}), 200)
+	if me(staff) != 401 || me(admin) != 200 || me(admin2) != 200 {
+		t.Fatal("an admin reset must end exactly the target's sessions")
+	}
+	if tryLogin("binh@brainlog.test", "Changed-2") != 200 {
+		t.Fatal("the reset password must work")
+	}
+}
+
 func TestCreateTracking(t *testing.T) {
 	e := newEnv(t)
 	anon := e.browser()
