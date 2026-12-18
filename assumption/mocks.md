@@ -9,8 +9,8 @@ Data and tips are in `devnote/admin-mock.md`.
   server uses Argon2id.
 - **IDs:** account ids look like UUIDv7. New ids get a real ms timestamp and random bits, but not a fully
   RFC 9562-compliant layout. Status ids are `status-N` / `status-new-N`.
-- **Accent-insensitive matching** uses Unicode NFD, strips diacritics, and maps `đ/Đ → d` (đ does not
-  decompose). A real server/DB collation must also treat `đ` as `d` to match. Sorting by POL/POD/
+- **Accent-insensitive matching** uses Unicode NFD, strips diacritics, and maps `đ/Đ → d`, `ø → o`, `ł → l`,
+  `ß → ss` (these don't decompose), the same as the Go server's `textnorm.Fold`. Sorting by POL/POD/
   trackingNumber uses the same normalised strings, compared by code point; a DB collation may order
   slightly differently.
 - **`creationTimeMax`/`lastStatusOccurringTimeMax` defaults** use the browser clock.

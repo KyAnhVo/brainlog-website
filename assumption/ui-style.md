@@ -9,7 +9,8 @@
 - **Added `.env.development`/`.env.production` and `src/vite-env.d.ts`**, identical to the customer client.
 - **Shared admin components** live in `src/components/` (`StatusChip`, `CreatorName`, `ErrorAlert`) because
   more than one route uses them. Route-specific pieces live as `-file.tsx` next to their route, as in the customer client.
-- **Kept the existing admin NavBar** (title "BrainLog Tracking Admin Panel", `minWidth: '100vh'`) and
+- **Kept the existing admin NavBar** (title "BrainLog Tracking Admin Panel"; its old `minWidth: '100vh'` and
+  `2vh` font size were removed because they caused horizontal scrolling on phones) and
   added: nav links, the user's name, a role chip, and *Log out*. Links show only when logged in, so `/login`
   shows just the brand.
 - **Wider pages:** the list and detail pages use up to 1400 px instead of the customer's narrow card,

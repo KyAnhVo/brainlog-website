@@ -7,7 +7,8 @@
   survive a reload or the Back button from a detail page. Empty fields are omitted so the server applies
   its defaults.
 - **Time filters** use `<input type="datetime-local">` in the viewer's **local** time and are converted to
-  UTC `yyyy-mm-ddThh:mm:00.000Z`. They have minute precision; there are no seconds.
+  UTC. They have minute precision: a *From* is sent as `hh:mm:00.000`, a *To* as the end of that minute
+  (`hh:mm:59.999`), so "To 10:30" includes events at 10:30:45.
 - **Client-side validation** copies the server's 400 rules so problems are caught before sending:
   min > max, and times more than 5 minutes in the future. The server stays authoritative; if it returns 400
   (e.g. from a hand-edited URL), the error is shown in an alert.

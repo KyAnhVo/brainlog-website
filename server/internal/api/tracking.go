@@ -137,6 +137,11 @@ func validateStatusCreate(req statusCreateRequest, now time.Time) (model.Status,
 	if occurring.After(now.Add(AcceptedBuffer)) {
 		return model.Status{}, "occurringTime must not be in the future"
 	}
+	// Within the skew buffer: store it as now, so "occurring time is always in the past" holds
+	// and the status stays inside the list's default lastStatusOccurringTimeMax (= now).
+	if occurring.After(now) {
+		occurring = now
+	}
 	location := strings.TrimSpace(req.Location)
 	if location == "" {
 		return model.Status{}, "location must not be empty"

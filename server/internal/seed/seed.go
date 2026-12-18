@@ -305,7 +305,23 @@ func Load(ctx context.Context, s store.Store) (loaded bool, err error) {
 	} else if !errors.Is(err, store.ErrNotFound) {
 		return false, err
 	}
-	for _, a := range accounts {
+	for _, tr := range trackings {
+		m := tr.Tracking
+		m.CreationTime = t(tr.created)
+		if err := s.CreateTracking(ctx, m, tr.steps[0].build(m)); errors.Is(err, store.ErrConflict) {
+			continue // left by an earlier, interrupted seed run
+		} else if err != nil {
+			return false, fmt.Errorf("seed tracking %s: %w", m.TrackingNumber, err)
+		}
+		for _, st := range tr.steps[1:] {
+			if err := s.AddStatus(ctx, m.TrackingNumber, st.build(m)); err != nil {
+				return false, fmt.Errorf("seed status %s: %w", m.TrackingNumber, err)
+			}
+		}
+	}
+	// Accounts last, and the seed admin (Alice, accounts[0]) very last: her presence marks a
+	// complete seed, so a run that failed halfway is retried on the next start instead of skipped.
+	for _, a := range append(append([]account{}, accounts[1:]...), accounts[0]) {
 		err := s.CreateAccount(ctx, model.Account{
 			ID:             a.id,
 			Email:          a.email,
@@ -314,20 +330,8 @@ func Load(ctx context.Context, s store.Store) (loaded bool, err error) {
 			CreateTime:     t(a.created),
 			Role:           a.role,
 		})
-		if err != nil {
+		if err != nil && !errors.Is(err, store.ErrConflict) {
 			return false, fmt.Errorf("seed account %s: %w", a.email, err)
-		}
-	}
-	for _, tr := range trackings {
-		m := tr.Tracking
-		m.CreationTime = t(tr.created)
-		if err := s.CreateTracking(ctx, m, tr.steps[0].build(m)); err != nil {
-			return false, fmt.Errorf("seed tracking %s: %w", m.TrackingNumber, err)
-		}
-		for _, st := range tr.steps[1:] {
-			if err := s.AddStatus(ctx, m.TrackingNumber, st.build(m)); err != nil {
-				return false, fmt.Errorf("seed status %s: %w", m.TrackingNumber, err)
-			}
 		}
 	}
 	return true, nil

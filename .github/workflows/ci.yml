@@ -22,6 +22,7 @@ jobs:
     outputs:
       clients: ${{ steps.clients.outputs.changes }}
       server: ${{ steps.server.outputs.server }}
+      docker: ${{ steps.docker.outputs.docker }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -43,6 +44,21 @@ jobs:
           filters: |
             server:
               - 'server/**'
+              - '.github/workflows/ci.yml'
+
+      # Anything that goes into the image Render deploys.
+      - id: docker
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            docker:
+              - 'Dockerfile'
+              - '.dockerignore'
+              - 'render.yaml'
+              - 'scripts/**'
+              - 'server/**'
+              - 'customer-facing-client/**'
+              - 'admin-panel-client/**'
               - '.github/workflows/ci.yml'
 
   clients:
@@ -102,10 +118,20 @@ jobs:
 
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 
+  # Render deploys on checksPass, so the image must build before a commit counts as green.
+  docker:
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - run: docker build --tag brainlog:ci .
+
   # The only required status check in branch protection. Skipped jobs count
   # as passing, so path-filtered PRs never hang on a missing check.
   ci-ok:
-    needs: [changes, clients, server]
+    needs: [changes, clients, server, docker]
     if: always()
     runs-on: ubuntu-latest
     steps:

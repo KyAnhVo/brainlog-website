@@ -48,9 +48,13 @@ const unauthorized = () => apiError(401, 'Not logged in or session expired')
 // Tracking list: filtering, sorting, pagination per requirements/api-shape.md
 // ---------------------------------------------------------------------------
 
-// Case- and accent-insensitive. `đ` has no Unicode decomposition, so map it by hand.
+// Case- and accent-insensitive, like server/internal/textnorm.Fold. Letters whose "accent" is part
+// of the base letter (no Unicode decomposition) are mapped by hand, with the same list as the server.
+const LETTER_FOLD: Record<string, string> = { 'đ': 'd', 'Đ': 'd', 'ø': 'o', 'Ø': 'o', 'ł': 'l', 'Ł': 'l', 'ß': 'ss' }
+
 function norm(s: string): string {
-  return s.normalize('NFD').replace(/\p{Diacritic}/gu, '').replace(/đ/gi, 'd').toLowerCase()
+  return s.normalize('NFD').replace(/\p{Diacritic}/gu, '').normalize('NFC')
+    .replace(/[đĐøØłŁß]/g, (c) => LETTER_FOLD[c]).toLowerCase()
 }
 
 function toTracking(m: MockTracking): Tracking {
@@ -188,17 +192,22 @@ function validateStatusCreate(body: unknown): StatusCreate | string {
   if (typeof b.location !== 'string' || b.location.trim() === '') return 'location must be a nonempty string'
   if (typeof b.occurringTime !== 'string' || !isValidTime(b.occurringTime)) return 'occurringTime is not a valid time'
   if (Date.parse(b.occurringTime) > Date.now() + ACCEPTED_BUFFER_MS) return 'occurringTime must be in the past'
-  const common = { occurringTime: b.occurringTime, location: b.location.trim() }
+  // Inside the skew buffer: store it as now, like the server, so it stays in the default list.
+  const occurringTime = Date.parse(b.occurringTime) > Date.now() ? new Date().toISOString() : b.occurringTime
+  const common = { occurringTime, location: b.location.trim() }
 
   switch (b.statusType) {
     case 'good': {
       if (typeof b.status !== 'string' || !POSSIBLE_STATUSES.has(b.status)) return 'status is not a known good status'
-      if (!Array.isArray(b.warnings) || !b.warnings.every((w) => typeof w === 'string' && w.trim() !== '')) {
+      // Missing or null means no warnings, as on the server.
+      const warnings: unknown = b.warnings ?? []
+      if (!Array.isArray(warnings) || !warnings.every((w) => typeof w === 'string' && w.trim() !== '')) {
         return 'warnings must be an array of nonempty strings'
       }
-      return { ...common, statusType: 'good', status: b.status as GoodStatusName, warnings: b.warnings.map((w: string) => w.trim()) }
+      return { ...common, statusType: 'good', status: b.status as GoodStatusName, warnings: warnings.map((w: string) => w.trim()) }
     }
     case 'bad':
+      if (b.warnings != null) return 'bad statuses do not have warnings'
       if (typeof b.status !== 'string' || b.status.trim() === '') return 'status must be a nonempty string'
       return { ...common, statusType: 'bad', status: b.status.trim() }
     default:
@@ -387,6 +396,8 @@ export const handlers = [
     const me = getSessionAccount()
     if (!me || me.role !== 'admin') return unauthorized()
     const body = await request.json().catch(() => null) as Record<string, unknown> | null
+    // Exactly one of email or id, as on the server.
+    if (body?.email !== undefined && body?.id !== undefined) return apiError(400, 'Provide exactly one of email or id')
     const index = typeof body?.email === 'string'
       ? db.accounts.findIndex((a) => a.email.toLowerCase() === String(body.email).toLowerCase())
       : typeof body?.id === 'string'

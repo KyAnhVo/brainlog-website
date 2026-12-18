@@ -189,12 +189,12 @@ func TestAuth(t *testing.T) {
 		t.Fatalf("login body = %s", r.raw)
 	}
 	ck := r.cookie[0]
-	if ck.Name != api.SessionCookieName || !ck.HttpOnly || ck.SameSite != http.SameSiteLaxMode || ck.MaxAge != 7*24*3600 || len(ck.Value) != 32 {
+	if ck.Name != api.SessionCookieName || !ck.HttpOnly || ck.SameSite != http.SameSiteLaxMode || ck.MaxAge != 30*24*3600 || len(ck.Value) != 32 {
 		t.Fatalf("cookie = %+v", ck)
 	}
 	expect(t, e.do(c, "GET", "/api/admin/me", nil), 200)
 
-	// Cookie says 7 days but the session row lasts 30; the session itself expires at 30 days.
+	// Cookie and session row both last 30 days.
 	e.clock.advance(29 * 24 * time.Hour)
 	expect(t, e.do(c, "GET", "/api/admin/me", nil), 200)
 	e.clock.advance(2 * 24 * time.Hour)
@@ -365,6 +365,24 @@ func TestAddStatus(t *testing.T) {
 	st := d.body["statuses"].([]any)
 	if st[len(st)-1].(map[string]any)["status"] != "Arrived at Place of Delivery" || st[2].(map[string]any)["status"] != "Paperwork lost" {
 		t.Fatalf("order after backfill: %s", d.raw)
+	}
+}
+
+// A status dated inside the skew buffer is stored as "now", so it stays in the default list.
+func TestAddStatusFutureClamped(t *testing.T) {
+	e := newEnv(t)
+	c := e.login("ops@brainlog.test", "Ops12345!")
+	r := e.do(c, "POST", "/api/admin/tracking/BLJ-2026-0016/status", map[string]any{
+		"statusType": "good", "status": "Arrived at POL", "occurringTime": "2026-11-17T00:02:00.000Z", "location": "x",
+	})
+	expect(t, r, 200)
+	if r.body["occurringTime"] != "2026-11-17T00:00:00.000Z" {
+		t.Fatalf("occurringTime = %v, want clamped to now", r.body["occurringTime"])
+	}
+	list := e.do(c, "GET", "/api/admin/tracking", nil)
+	expect(t, list, 200)
+	if got := trackingNumbers(list)[0]; got != "BLJ-2026-0016" {
+		t.Fatalf("first = %s, want BLJ-2026-0016", got)
 	}
 }
 

@@ -41,8 +41,10 @@ const EMPTY: FormState = {
 type NumberField = 'pcsCount' | 'weightKg' | 'lengthCm' | 'widthCm' | 'heightCm'
 
 // Mirrors the server's rules so mistakes show next to the field before a round trip.
-function validate(f: FormState): Partial<Record<NumberField, string>> {
-  const errors: Partial<Record<NumberField, string>> = {}
+function validate(f: FormState): Partial<Record<NumberField | 'pol' | 'pod', string>> {
+  const errors: Partial<Record<NumberField | 'pol' | 'pod', string>> = {}
+  if (f.pol.trim() === '') errors.pol = 'Required'
+  if (f.pod.trim() === '') errors.pod = 'Required'
   if (!f.withPhysical) return errors
   for (const key of ['weightKg', 'lengthCm', 'widthCm', 'heightCm'] as const) {
     const n = Number(f[key])
@@ -88,6 +90,7 @@ function RouteComponent() {
   const text = (key: 'pol' | 'pod' | 'cont' | 'seal') => ({
     value: form[key],
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => setForm({ ...form, [key]: e.target.value }),
+    ...(key === 'pol' || key === 'pod' ? { error: errors[key] != null, helperText: errors[key] } : {}),
   })
 
   const number = (key: NumberField, label: string, unit?: string, required = true) => (
@@ -175,7 +178,7 @@ function RouteComponent() {
                   control={
                     <Switch
                       checked={form.withPhysical}
-                      onChange={(e) => { setForm({ ...form, withPhysical: e.target.checked }); setErrors({}); }}
+                      onChange={(e) => { setForm({ ...form, withPhysical: e.target.checked }); setErrors({ pol: errors.pol, pod: errors.pod }); }}
                     />
                   }
                   label="Add physical details"

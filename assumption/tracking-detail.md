@@ -23,7 +23,8 @@
 - **Status order is not enforced.** Any good status may be added at any time, statuses may be backfilled,
   and statuses can still be added after *Finished* or a bad status. The spec does not restrict this.
 - **Occurred-at must not be in the future** (spec: "Occurring time is always in the past"). The client
-  checks against `now`; the mock server allows a 5-minute clock-skew buffer. Occurred-at is **not**
+  checks against `now`; the servers (Go and mock) allow a 5-minute clock-skew buffer and store such a time as
+  now. Occurred-at is **not**
   required to be after the tracking's creation time (not specified).
 - **Location is required** (nonempty). The spec types it as `string` without saying it may be empty, and a
   blank location is useless on the customer timeline.

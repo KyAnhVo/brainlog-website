@@ -7,9 +7,8 @@
   time does not reveal which emails exist. Both cases return the same 401 message.
 - **Session id:** 128 random bits from `crypto/rand`, sent as 32 hex characters in cookie `brainlog_session`.
   - The cookie is `HttpOnly`, `SameSite=Lax`, `Path=/api/admin` (see [deployment.md](deployment.md)), and `Secure` when `COOKIE_SECURE=true` (the default).
-  - The **7 days vs 30 days** contradiction is implemented exactly as written: cookie `Max-Age` = 7 days,
-    session row `ends_time` = start + 30 days. A browser therefore stays logged in for 7 days. A copied
-    cookie value would work until day 30. *Recommend making both 7 days.*
+  - The **7 days vs 30 days** contradiction is resolved as **30 days for both** (decision: user): cookie
+    `Max-Age` = 30 days and session row `ends_time` = start + 30 days.
   - The session row stores the raw id, as the spec's `Session` shape says. *Recommend storing
     SHA-256(id) instead, so a database leak does not expose live sessions.*
 - **Login replaces** any session cookie the browser already had (the old session is marked invalid),
@@ -18,6 +17,7 @@
 - **A request is authenticated** when the cookie parses, the session exists, `is_valid` is true, now is
   before `ends_time`, and the account still exists.
 - **Account deletion deletes all of that account's sessions**, as the spec requires.
+- **Pruning:** each successful login deletes that account's invalid or expired session rows, so they don't pile up.
 - **CSRF:** `SameSite=Lax` stops cross-site POSTs from carrying the cookie. Requiring
   `Content-Type: application/json` also blocks plain HTML form posts. There is no CSRF token.
 - **No rate limiting or lockout on login.** Argon2's cost slows brute force but does not stop it.

@@ -158,7 +158,8 @@ function RouteComponent() {
                   </Stack>
 
                   <Box sx={{ flex: 2, width: '100%', position: { md: 'sticky' }, top: { md: 88 } }}>
-                    <StatusUpdate trackingNumber={details.trackingNumber} statuses={statuses} />
+                    {/* key: a different tracking gets a fresh form, not the previous one's state */}
+                    <StatusUpdate key={details.trackingNumber} trackingNumber={details.trackingNumber} statuses={statuses} />
                   </Box>
                 </Stack>
               )

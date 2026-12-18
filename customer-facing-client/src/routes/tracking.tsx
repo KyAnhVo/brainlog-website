@@ -1,5 +1,5 @@
 import { Box, Card, CardContent, CardHeader, Typography } from '@mui/material';
-import { createFileRoute, Outlet, useNavigate } from '@tanstack/react-router'
+import { createFileRoute, Outlet, useNavigate, useParams } from '@tanstack/react-router'
 import React, { useState } from 'react';
 
 import logo from '@/assets/logo.png';
@@ -10,14 +10,19 @@ export const Route = createFileRoute('/tracking')({
 })
 
 function RouteComponent() {
-  const [trackingNumber, setTrackingNumber] = useState('');
+  // On a direct visit to /tracking/X, show X in the field.
+  const params = useParams({ strict: false });
+  const [trackingNumber, setTrackingNumber] = useState(params.trackingNumber ?? '');
   const navigate = useNavigate();
 
   const handleSubmit = (e: React.SubmitEvent) => {
     e.preventDefault();
+    // Pasted numbers often carry spaces; lookups are exact.
+    const number = trackingNumber.trim();
+    if (number === '') return;
     navigate({
       to: '/tracking/$trackingNumber',
-      params: { trackingNumber },
+      params: { trackingNumber: number },
     })
   }
 
@@ -53,6 +58,7 @@ function RouteComponent() {
         />
         <CardContent>
           <TrackingLookup
+            trackingNumber={trackingNumber}
             setTrackingNumber={setTrackingNumber}
             handleSubmit={handleSubmit}
           />

@@ -8,7 +8,7 @@ import ErrorAlert from '@/components/ErrorAlert';
 import { api } from '@/lib/api';
 import {
   PAGE_SIZES, SORT_FIELDS, defaultSortDirection,
-  type PageSize, type SortField, type TrackingListQuery, type TrackingListResponse,
+  type PageSize, type SortDirection, type SortField, type TrackingListQuery, type TrackingListResponse,
 } from '@/lib/tracking';
 import TrackingFilters, { type Filters } from './-trackingFilters.tsx'
 import TrackingTable from './-trackingTable.tsx'
@@ -17,13 +17,15 @@ import TrackingTable from './-trackingTable.tsx'
 // Unknown enum values are dropped; time strings are passed through for the server to validate.
 function validateSearch(search: Record<string, unknown>): TrackingListQuery {
   const str = (v: unknown) => (typeof v === 'string' && v !== '' ? v : undefined)
+  // The router JSON-parses search values, so a hand-typed ?trackingNumber=2026 arrives as a number.
+  const text = (v: unknown) => (typeof v === 'number' ? String(v) : str(v))
   const int = (v: unknown) => (typeof v === 'number' && Number.isInteger(v) ? v : undefined)
   const sortBy = SORT_FIELDS.find((f) => f === search.sortBy)
   const pageSize = PAGE_SIZES.find((s) => s === search.pageSize)
   return {
-    trackingNumber: str(search.trackingNumber),
-    pol: str(search.pol),
-    pod: str(search.pod),
+    trackingNumber: text(search.trackingNumber),
+    pol: text(search.pol),
+    pod: text(search.pod),
     creationTimeMin: str(search.creationTimeMin),
     creationTimeMax: str(search.creationTimeMax),
     lastStatusOccurringTimeMin: str(search.lastStatusOccurringTimeMin),
@@ -71,16 +73,20 @@ function RouteComponent() {
   }
 
   const handleSearch = (f: Filters) => {
-    navigate({ search: (prev) => ({ ...prev, ...f, page: 1, pageSize: prev.pageSize ?? 20 }) });
+    navigate({ search: (prev) => ({ ...prev, ...f, page: 1 }) });
   }
 
   const handleSort = (field: SortField) => {
+    // Clicking the active column flips it; a new column starts at its default direction.
+    const next: SortDirection = field === sortBy
+      ? (sortDirection === 'asc' ? 'desc' : 'asc')
+      : defaultSortDirection(field);
     navigate({
       search: (prev) => ({
         ...prev,
         sortBy: field,
-        // Clicking the active column flips it; a new column starts at its default direction.
-        sortDirection: field === sortBy ? (sortDirection === 'asc' ? 'desc' : 'asc') : undefined,
+        // Omitted when it is the default, so the URL stays minimal.
+        sortDirection: next === defaultSortDirection(field) ? undefined : next,
         page: 1,
       }),
     });

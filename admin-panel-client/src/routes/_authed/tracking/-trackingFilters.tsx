@@ -24,6 +24,14 @@ function toForm(f: Filters): FormState {
   }
 }
 
+const MINUTE_MS = 60_000
+
+// The inputs have minute precision. An upper bound "10:30" means up to 10:30:59.999, so that
+// events within that minute are included.
+function endOfMinute(t: Time | undefined): Time | undefined {
+  return t && new Date(Date.parse(t) + MINUTE_MS - 1).toISOString()
+}
+
 // Empty fields are omitted so the server applies its defaults.
 function toFilters(s: FormState): Filters {
   const text = (v: string) => (v.trim() === '' ? undefined : v.trim())
@@ -32,9 +40,9 @@ function toFilters(s: FormState): Filters {
     pol: text(s.pol),
     pod: text(s.pod),
     creationTimeMin: fromLocalInput(s.creationTimeMin),
-    creationTimeMax: fromLocalInput(s.creationTimeMax),
+    creationTimeMax: endOfMinute(fromLocalInput(s.creationTimeMax)),
     lastStatusOccurringTimeMin: fromLocalInput(s.lastStatusOccurringTimeMin),
-    lastStatusOccurringTimeMax: fromLocalInput(s.lastStatusOccurringTimeMax),
+    lastStatusOccurringTimeMax: endOfMinute(fromLocalInput(s.lastStatusOccurringTimeMax)),
   }
 }
 

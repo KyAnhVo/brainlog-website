@@ -125,7 +125,9 @@ export const handlers = [
     return HttpResponse.json(failShipment)
   }),
 
-  http.get(`${base}/tracking/BLJ-badd-code`, () => {
+  // Any other number is unknown, like on the real server. Without this, the request would fall
+  // through to the dev server's SPA fallback and come back as 200 index.html.
+  http.get(`${base}/tracking/:trackingNumber`, () => {
     return HttpResponse.json(
       { errorCode: 404, errorMsg: 'No shipment found for this tracking code' },
       { status: 404 },

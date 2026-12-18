@@ -3,9 +3,11 @@ import React from 'react';
 
 export default function TrackingLookup({
   handleSubmit,
+  trackingNumber,
   setTrackingNumber
 }: {
   handleSubmit: (e: React.SubmitEvent) => void,
+  trackingNumber: string,
   setTrackingNumber: React.Dispatch<React.SetStateAction<string>>,
 }) {
 
@@ -22,6 +24,7 @@ export default function TrackingLookup({
           required
           id="cargo-tracking-number-field"
           label="Tracking number, e.g. BLJ-XXXX-XXXX"
+          value={trackingNumber}
           onChange={(e) => setTrackingNumber(e.target.value)}
           sx={{
             flexGrow: 1,

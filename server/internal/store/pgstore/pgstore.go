@@ -150,6 +150,12 @@ func (s *Store) InvalidateSession(ctx context.Context, id ids.SessionID) error {
 	return expectOne(s.pool.Exec(ctx, `UPDATE sessions SET is_valid = false WHERE session_id = $1`, id[:]))
 }
 
+func (s *Store) DeleteDeadSessions(ctx context.Context, userID string, now time.Time) error {
+	_, err := s.pool.Exec(ctx,
+		`DELETE FROM sessions WHERE user_id = $1 AND (NOT is_valid OR ends_time <= $2)`, userID, now)
+	return err
+}
+
 // ---------------------------------------------------------------------------
 // Trackings
 // ---------------------------------------------------------------------------

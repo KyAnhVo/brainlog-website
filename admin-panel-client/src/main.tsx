@@ -1,24 +1,39 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider, createRouter } from '@tanstack/react-router'
-import { QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { routeTree } from '@/routeTree.gen'
 import { isApiError } from '@/lib/api'
-import { meQueryKey } from '@/lib/auth'
+import { meQueryKey, meQueryOptions } from '@/lib/auth'
 
 import './index.css'
 import { createTheme, CssBaseline, ThemeProvider } from '@mui/material';
 
+const isUnauthorized = (error: unknown) => isApiError(error) && error.errorCode === 401
+
+// The session is gone: forget who we were and go to /login, coming back here afterwards.
+function handleSessionExpired() {
+  queryClient.setQueryData(meQueryKey, null)
+  const { pathname, searchStr } = router.state.location
+  if (pathname !== '/login') {
+    router.navigate({ to: '/login', search: { redirect: pathname + searchStr }, replace: true })
+  }
+}
+
 const queryClient = new QueryClient({
   queryCache: new QueryCache({
-    // A 401 from any query means the session expired or was revoked: go back to /login.
+    // A 401 from any query means the session expired or was revoked.
     onError: (error) => {
-      if (!isApiError(error) || error.errorCode !== 401) return
-      queryClient.setQueryData(meQueryKey, null)
-      const { pathname, searchStr } = router.state.location
-      if (pathname !== '/login') {
-        router.navigate({ to: '/login', search: { redirect: pathname + searchStr }, replace: true })
-      }
+      if (isUnauthorized(error)) handleSessionExpired()
+    },
+  }),
+  mutationCache: new MutationCache({
+    // A 401 from a mutation is either an expired session or (account endpoints) "not an admin".
+    // Ask the server which; only the first one logs out. The page still shows its own error.
+    onError: async (error) => {
+      if (!isUnauthorized(error)) return
+      const me = await queryClient.fetchQuery({ ...meQueryOptions, staleTime: 0 }).catch(() => undefined)
+      if (me === null) handleSessionExpired()
     },
   }),
 })

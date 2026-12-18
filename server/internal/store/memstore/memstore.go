@@ -1,4 +1,4 @@
-// Package memstore is an in-memory store.Store: the mock database used until MySQL lands.
+// Package memstore is an in-memory store.Store: the mock database used when DB_ADDR is unset, and in tests.
 // It is safe for concurrent use. Everything is lost when the process exits.
 package memstore
 
@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/KyAnhVo/brainlog-website/server/internal/ids"
 	"github.com/KyAnhVo/brainlog-website/server/internal/model"
@@ -143,6 +144,17 @@ func (s *Store) InvalidateSession(_ context.Context, id ids.SessionID) error {
 	}
 	sess.IsValid = false
 	s.sessions[id] = sess
+	return nil
+}
+
+func (s *Store) DeleteDeadSessions(_ context.Context, userID string, now time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for sid, sess := range s.sessions {
+		if sess.UserID == userID && !sess.Active(now) {
+			delete(s.sessions, sid)
+		}
+	}
 	return nil
 }
 

@@ -239,11 +239,37 @@ func testSessions(t *testing.T, s store.Store) {
 	if err := s.InvalidateSession(ctx, ids.NewSessionID()); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("invalidate missing: %v", err)
 	}
+	// Pruning removes invalid and ended sessions of that account only.
+	live := model.Session{ID: ids.NewSessionID(), UserID: "u1", StartTime: at(0), EndsTime: at(720), IsValid: true}
+	ended := model.Session{ID: ids.NewSessionID(), UserID: "u1", StartTime: at(0), EndsTime: at(10), IsValid: true}
+	acc2 := model.Account{ID: "u2", Email: "b@x.test", PasswordHashed: "h", Name: "B", CreateTime: at(0), Role: model.RoleUser}
+	if err := s.CreateAccount(ctx, acc2); err != nil {
+		t.Fatal(err)
+	}
+	other := model.Session{ID: ids.NewSessionID(), UserID: "u2", StartTime: at(0), EndsTime: at(10), IsValid: false}
+	for _, x := range []model.Session{live, ended, other} {
+		if err := s.CreateSession(ctx, x); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.DeleteDeadSessions(ctx, "u1", at(20)); err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []model.Session{sess, ended} {
+		if _, err := s.SessionByID(ctx, x.ID); !errors.Is(err, store.ErrNotFound) {
+			t.Fatalf("dead session survived pruning: %v", err)
+		}
+	}
+	for _, x := range []model.Session{live, other} {
+		if _, err := s.SessionByID(ctx, x.ID); err != nil {
+			t.Fatalf("pruning removed the wrong session: %v", err)
+		}
+	}
 	// Deleting the account deletes its sessions.
 	if err := s.DeleteAccountByID(ctx, "u1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SessionByID(ctx, sess.ID); !errors.Is(err, store.ErrNotFound) {
+	if _, err := s.SessionByID(ctx, live.ID); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("session survived account deletion: %v", err)
 	}
 }

@@ -48,7 +48,7 @@ function NavBar() {
   ] as const
 
   return (
-    <AppBar position="sticky" sx={{ minWidth: '100vh' }}>
+    <AppBar position="sticky">
       <Toolbar>
         {/* Branding: logo + name, sits on the left */}
         <Box
@@ -62,7 +62,7 @@ function NavBar() {
           variant="h6"
           component="div"
           sx={{
-            fontSize: "2vh"
+            fontSize: { xs: '1rem', sm: '1.25rem' }
           }}
         >
           BrainLog Tracking Admin Panel

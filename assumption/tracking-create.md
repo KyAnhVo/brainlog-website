@@ -8,6 +8,7 @@ Built from `TrackingBase`/`Tracking` in `requirements/api-shape.md`. These decis
 | First status | `Tracking created` (good, no warnings), `occurringTime = creationTime = now`, `location = POL`, `creatorId` = the logged-in user. Created in the same transaction as the tracking. |
 | `customerId` | **Not in the form or the API** (no customer entity exists). Sending it returns 400. |
 | `cont` / `seal` | Optional free text, trimmed, at most 100 characters. Blank means absent. No ISO 6346 check. |
+| "There must either exist a cont, seal, or physical details" (`api-shape.md`) | **Not enforced** (decision: user). A tracking may have only POL/POD; several seed/mock trackings do. |
 
 ## ASSUMED API: `POST /api/admin/tracking`
 

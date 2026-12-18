@@ -1,5 +1,5 @@
-// Package store defines the persistence boundary. memstore implements it in memory
-// today; a MySQL implementation will implement the same interface later.
+// Package store defines the persistence boundary. It is implemented by pgstore
+// (PostgreSQL) and memstore (in memory, for local dev and tests).
 package store
 
 import (
@@ -58,6 +58,8 @@ type Store interface {
 	CreateSession(ctx context.Context, s model.Session) error
 	SessionByID(ctx context.Context, id ids.SessionID) (model.Session, error)
 	InvalidateSession(ctx context.Context, id ids.SessionID) error
+	// DeleteDeadSessions removes the account's sessions that are invalid or ended at or before now.
+	DeleteDeadSessions(ctx context.Context, userID string, now time.Time) error
 
 	// Trackings. Statuses are always returned in model.StatusLess order.
 	CreateTracking(ctx context.Context, t model.Tracking, first model.Status) error // ErrConflict on duplicate number

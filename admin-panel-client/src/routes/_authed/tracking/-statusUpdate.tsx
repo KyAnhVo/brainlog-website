@@ -27,6 +27,12 @@ function suggestNext(statuses: Status[]): GoodStatusName {
   return GOOD_STATUS_NAMES[0];
 }
 
+// Same order the server returns: occurringTime ASC, ties by creationTime ASC (wire times sort as strings).
+function byOccurrence(a: Status, b: Status): number {
+  if (a.occurringTime !== b.occurringTime) return a.occurringTime < b.occurringTime ? -1 : 1
+  return a.creationTime < b.creationTime ? -1 : a.creationTime > b.creationTime ? 1 : 0
+}
+
 type FormState = {
   statusType: 'good' | 'bad',
   goodStatus: GoodStatusName,
@@ -51,6 +57,8 @@ export default function StatusUpdate({ trackingNumber, statuses }: { trackingNum
   const queryClient = useQueryClient();
   const [form, setForm] = useState<FormState>(() => initialForm(statuses));
   const [timeError, setTimeError] = useState<string | null>(null);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [badStatusError, setBadStatusError] = useState<string | null>(null);
 
   const mutation = useMutation<Status, ApiError, StatusCreate>({
     mutationFn: (body) => postStatus(trackingNumber, body),
@@ -65,9 +73,14 @@ export default function StatusUpdate({ trackingNumber, statuses }: { trackingNum
   const handleSubmit = (e: React.SubmitEvent) => {
     e.preventDefault();
     const occurringTime = fromLocalInput(form.occurringTime);
-    if (!occurringTime) return setTimeError('Required');
-    if (Date.parse(occurringTime) > Date.now()) return setTimeError('Must not be in the future');
-    setTimeError(null);
+    const timeErr = !occurringTime ? 'Required'
+      : Date.parse(occurringTime) > Date.now() ? 'Must not be in the future' : null;
+    const locationErr = form.location.trim() === '' ? 'Required' : null;
+    const badErr = form.statusType === 'bad' && form.badStatus.trim() === '' ? 'Required' : null;
+    setTimeError(timeErr);
+    setLocationError(locationErr);
+    setBadStatusError(badErr);
+    if (!occurringTime || timeErr || locationErr || badErr) return;
 
     const common = { occurringTime, location: form.location.trim() };
     const body: StatusCreate = form.statusType === 'good'
@@ -75,7 +88,7 @@ export default function StatusUpdate({ trackingNumber, statuses }: { trackingNum
       : { ...common, statusType: 'bad', status: form.badStatus.trim() };
 
     mutation.mutate(body, {
-      onSuccess: (created) => setForm({ ...initialForm([...statuses, created]), location: created.location }),
+      onSuccess: (created) => setForm({ ...initialForm([...statuses, created].sort(byOccurrence)), location: created.location }),
     });
   }
 
@@ -152,6 +165,8 @@ export default function StatusUpdate({ trackingNumber, statuses }: { trackingNum
                 minRows={2}
                 value={form.badStatus}
                 onChange={(e) => set('badStatus', e.target.value)}
+                error={badStatusError != null}
+                helperText={badStatusError}
               />
             )}
 
@@ -161,6 +176,8 @@ export default function StatusUpdate({ trackingNumber, statuses }: { trackingNum
               size="small"
               value={form.location}
               onChange={(e) => set('location', e.target.value)}
+              error={locationError != null}
+              helperText={locationError}
             />
             <TextField
               required

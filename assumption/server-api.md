@@ -35,6 +35,8 @@ The server implements every endpoint the admin client uses, including the ones m
 ## Validation (status create)
 
 - `occurringTime`: exact wire format, and no later than *now + 5 min* (the same skew buffer as the list).
+  A time inside that buffer is **stored as now**, so "occurring time is always in the past" holds and the
+  tracking stays inside the list's default `lastStatusOccurringTimeMax` (= now). The response shows the stored value.
 - `location`: trimmed, nonempty, at most 200 characters.
 - good: `status` ∈ `GOOD_STATUS_NAMES`. `warnings` is optional (missing or `null` means `[]`), and each one is
   trimmed, nonempty and at most 500 characters, with at most 20 warnings.

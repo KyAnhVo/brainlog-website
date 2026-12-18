@@ -19,7 +19,7 @@ warnings. The full tables are in [admin-mock.md](admin-mock.md) and are not repe
 | Status ids | `status-1`, `status-2`, … | UUIDv7 built from each status's `creationTime`, so they are random per seed run |
 | Passwords | plaintext in `data.ts` | Argon2id-hashed at startup |
 | Session | `localStorage` key | real `HttpOnly` cookie `brainlog_session` that refers to an in-memory session row |
-| Session lifetime | never expires | cookie Max-Age 7 days; session row `ends_time` 30 days |
+| Session lifetime | never expires | 30 days (cookie Max-Age and session row `ends_time`) |
 | `error500@…` trick | create returns 500 | not implemented, because the real server only returns 500 on real failures |
 | Latency | 300 ms artificial | none (login takes about 50 ms because of Argon2id) |
 | Customer endpoint | separate mock with `SomeRandomPort…` data | serves the **admin dataset**, so `BLJ-good-code` shows `Hải Phòng, VN → Singapore, SG` |

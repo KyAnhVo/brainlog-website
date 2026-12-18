@@ -11,7 +11,7 @@ its SPA `index.html`, and `lib/api.ts` reports that as *"Unexpected response fro
 |---|---|---|
 | `BLJ-good-code` | 200 | Full happy path with all physical details; one warning; two statuses sharing an `occurringTime` |
 | `BLJ-good-code-fail-shipment` | 200 | Minimal details (no cont/seal/physical); a warning then a **bad** final status |
-| `BLJ-badd-code` | 404 `{ errorCode: 404, errorMsg: 'No shipment found for this tracking code' }` | Error alert |
+| `BLJ-badd-code` (or any other number) | 404 `{ errorCode: 404, errorMsg: 'No shipment found for this tracking code' }` | Error alert |
 
 ## `BLJ-good-code`
 

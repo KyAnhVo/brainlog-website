@@ -14,10 +14,8 @@ import (
 
 const (
 	SessionCookieName = "brainlog_session"
-	// requirements/Login, account.md: "A cookie is valid for 7 days" ...
-	cookieLifetime = 7 * 24 * time.Hour
-	// ... and the stored session has ends_time = start_time + 30 days.
-	// Both are implemented as written, so a browser session effectively lasts 7 days.
+	// requirements/Login, account.md says both "a cookie is valid for 7 days" and
+	// ends_time = start_time + 30 days. Decision: the cookie and the session row both last 30 days.
 	sessionLifetime = 30 * 24 * time.Hour
 )
 
@@ -40,7 +38,7 @@ func (s *Server) setSessionCookie(w http.ResponseWriter, id ids.SessionID) {
 		Name:     SessionCookieName,
 		Value:    id.String(),
 		Path:     cookiePath,
-		MaxAge:   int(cookieLifetime / time.Second),
+		MaxAge:   int(sessionLifetime / time.Second),
 		HttpOnly: true,
 		Secure:   s.cookieSecure,
 		SameSite: http.SameSiteLaxMode,
@@ -169,6 +167,10 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 	if err := s.store.CreateSession(r.Context(), sess); err != nil {
 		s.internalError(w, r, err)
 		return
+	}
+	// Housekeeping: drop this account's expired or invalidated sessions. Best effort.
+	if err := s.store.DeleteDeadSessions(r.Context(), acc.ID, now); err != nil {
+		s.log.WarnContext(r.Context(), "pruning sessions", "err", err)
 	}
 	s.setSessionCookie(w, sess.ID)
 	writeJSON(w, http.StatusOK, toLoginSuccess(acc))
