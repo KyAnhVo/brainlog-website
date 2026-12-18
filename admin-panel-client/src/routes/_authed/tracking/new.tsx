@@ -9,7 +9,7 @@ import React, { useState } from 'react';
 
 import logo from '@/assets/logo.png';
 import { api, type ApiError } from '@/lib/api';
-import type { AdminTrackingResponse, TrackingCreate } from '@/lib/tracking';
+import { PORT_LABELS, type AdminTrackingResponse, type TrackingCreate } from '@/lib/tracking';
 
 export const Route = createFileRoute('/_authed/tracking/new')({
   component: RouteComponent,
@@ -153,15 +153,15 @@ function RouteComponent() {
           <Box component="form" onSubmit={handleSubmit}>
             <Stack spacing={3}>
               <Alert severity="info" variant="outlined">
-                The tracking number is generated automatically. A “Tracking created” status is added at the port of
-                loading.
+                The tracking number is generated automatically. A “Tracking created” status is added at the
+                {' '}{PORT_LABELS.POL}.
               </Alert>
 
               <Box>
                 <Typography variant="overline" color="text.secondary">Route</Typography>
                 <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                  <TextField {...text('pol')} required size="small" label="Port of Loading (POL)" placeholder="e.g. Hải Phòng, VN" sx={{ flex: 1 }} />
-                  <TextField {...text('pod')} required size="small" label="Port of Discharge (POD)" placeholder="e.g. Singapore, SG" sx={{ flex: 1 }} />
+                  <TextField {...text('pol')} required size="small" label={PORT_LABELS.POL} placeholder="e.g. Hải Phòng, VN" sx={{ flex: 1 }} />
+                  <TextField {...text('pod')} required size="small" label={PORT_LABELS.POD} placeholder="e.g. Singapore, SG" sx={{ flex: 1 }} />
                 </Stack>
               </Box>
 

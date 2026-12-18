@@ -8,7 +8,9 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { api, type ApiError } from '@/lib/api';
 import { fromLocalInput, toLocalInput } from '@/lib/time';
-import { GOOD_STATUS_NAMES, type GoodStatusName, type Status, type StatusCreate } from '@/lib/tracking';
+import {
+  GOOD_STATUS_NAMES, goodStatusLabel, statusLabel, type GoodStatusName, type Status, type StatusCreate,
+} from '@/lib/tracking';
 
 async function postStatus(trackingNumber: string, body: StatusCreate): Promise<Status> {
   const { data } = await api.post<Status>(`/admin/tracking/${encodeURIComponent(trackingNumber)}/status`, body);
@@ -121,7 +123,7 @@ export default function StatusUpdate({ trackingNumber, statuses }: { trackingNum
                   value={form.goodStatus}
                   onChange={(e) => set('goodStatus', e.target.value as GoodStatusName)}
                 >
-                  {GOOD_STATUS_NAMES.map((name) => <MenuItem key={name} value={name}>{name}</MenuItem>)}
+                  {GOOD_STATUS_NAMES.map((name) => <MenuItem key={name} value={name}>{goodStatusLabel(name)}</MenuItem>)}
                 </TextField>
                 <Box>
                   <Typography variant="overline" color="text.secondary">Warnings</Typography>
@@ -198,7 +200,7 @@ export default function StatusUpdate({ trackingNumber, statuses }: { trackingNum
             )}
             {mutation.isSuccess && (
               <Alert severity="success" variant="outlined" onClose={() => mutation.reset()}>
-                Status “{mutation.data.status}” added.
+                Status “{statusLabel(mutation.data)}” added.
               </Alert>
             )}
 

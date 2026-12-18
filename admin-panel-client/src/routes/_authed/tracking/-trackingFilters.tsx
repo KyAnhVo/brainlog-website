@@ -2,7 +2,7 @@ import { Box, Button, Stack, TextField, Typography } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import React, { useState } from 'react';
 import { fromLocalInput, toLocalInput, type Time } from '@/lib/time';
-import type { TrackingListQuery } from '@/lib/tracking';
+import { PORT_LABELS, type TrackingListQuery } from '@/lib/tracking';
 
 type Filters = Pick<TrackingListQuery,
   'trackingNumber' | 'pol' | 'pod' | 'creationTimeMin' | 'creationTimeMax'
@@ -112,9 +112,9 @@ export default function TrackingFilters({
     <Box component="form" onSubmit={handleSubmit} sx={{ margin: '1vh' }}>
       <Stack spacing={2}>
         <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-          <TextField {...field('trackingNumber')} label="Tracking number contains" size="small" sx={{ flex: 2 }} />
-          <TextField {...field('pol')} label="POL starts with" size="small" sx={{ flex: 1 }} />
-          <TextField {...field('pod')} label="POD starts with" size="small" sx={{ flex: 1 }} />
+          <TextField {...field('trackingNumber')} label="Tracking number contains" size="small" sx={{ flex: 1 }} />
+          <TextField {...field('pol')} label={`${PORT_LABELS.POL} starts with`} size="small" sx={{ flex: 1 }} />
+          <TextField {...field('pod')} label={`${PORT_LABELS.POD} starts with`} size="small" sx={{ flex: 1 }} />
         </Stack>
         <Box>
           <Typography variant="overline" color="text.secondary">Created</Typography>

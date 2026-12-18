@@ -18,7 +18,9 @@ import ErrorAlert from '@/components/ErrorAlert';
 import StatusChip from '@/components/StatusChip';
 import { api } from '@/lib/api';
 import { formatTime } from '@/lib/time';
-import type { AdminTrackingResponse, StatusCustomer, TrackingBase } from '@/lib/tracking';
+import {
+  PORT_LABELS, statusLabel, type AdminTrackingResponse, type StatusCustomer, type TrackingBase,
+} from '@/lib/tracking';
 import StatusUpdate from './-statusUpdate.tsx'
 
 export const Route = createFileRoute('/_authed/tracking/$trackingNumber')({
@@ -47,7 +49,7 @@ function dotColor(event: StatusCustomer): 'error' | 'warning' | 'primary' {
 function DetailRow({ label, children }: { label: string, children: React.ReactNode }) {
   return (
     <ListItem sx={{ gap: 1 }}>
-      <Typography color="text.secondary" sx={{ minWidth: 160, flexShrink: 0 }}><b>{label}:</b></Typography>
+      <Typography color="text.secondary" sx={{ minWidth: 200, flexShrink: 0 }}><b>{label}:</b></Typography>
       <Typography component="div">{children}</Typography>
     </ListItem>
   );
@@ -101,8 +103,8 @@ function RouteComponent() {
                           <DetailRow label="Tracking Number">{details.trackingNumber}</DetailRow>
                           {details.cont && <DetailRow label="Container Number">{details.cont}</DetailRow>}
                           {details.seal && <DetailRow label="Seal Number">{details.seal}</DetailRow>}
-                          <DetailRow label="Port of Loading">{details.pol}</DetailRow>
-                          <DetailRow label="Port of Discharge">{details.pod}</DetailRow>
+                          <DetailRow label={PORT_LABELS.POL}>{details.pol}</DetailRow>
+                          <DetailRow label={PORT_LABELS.POD}>{details.pod}</DetailRow>
                           {details.physicalDetails && (
                             <DetailRow label="Physical Details">{formatPhysicalDetails(details.physicalDetails)}</DetailRow>
                           )}
@@ -136,7 +138,7 @@ function RouteComponent() {
                                 {event.statusType === 'bad' ? (
                                   <Typography color="error.main" sx={{ fontWeight: 600 }}>{event.status}</Typography>
                                 ) : (
-                                  <Typography>{event.status}</Typography>
+                                  <Typography>{statusLabel(event)}</Typography>
                                 )}
                                 <Typography variant="body2" color="text.secondary">
                                   {event.location}

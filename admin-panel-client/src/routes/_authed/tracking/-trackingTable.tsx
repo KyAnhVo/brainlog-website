@@ -6,7 +6,7 @@ import PaginationBar from '@/components/PaginationBar';
 import StatusChip from '@/components/StatusChip';
 import { formatTime } from '@/lib/time';
 import {
-  defaultSortDirection,
+  PORT_LABELS, defaultSortDirection,
   type PageSize, type SortDirection, type SortField, type TrackingListResponse,
 } from '@/lib/tracking';
 
@@ -18,8 +18,8 @@ type Column = {
 const COLUMNS: Column[] = [
   { label: 'Tracking Number', sortField: 'trackingNumber' },
   { label: 'Container' },
-  { label: 'POL', sortField: 'pol' },
-  { label: 'POD', sortField: 'pod' },
+  { label: PORT_LABELS.POL, sortField: 'pol' },
+  { label: PORT_LABELS.POD, sortField: 'pod' },
   { label: 'Last Status' },
   { label: 'Last Status Time', sortField: 'lastStatusOccurringTime' },
   { label: 'Created', sortField: 'creationTime' },

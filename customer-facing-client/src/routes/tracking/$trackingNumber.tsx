@@ -11,7 +11,9 @@ import {
 import { createFileRoute } from '@tanstack/react-router'
 import { useQuery } from '@tanstack/react-query';
 import { api, isApiError, type ApiError } from '@/lib/api';
-import type { StatusCustomer, TrackingBase, TrackingResponse } from '@/lib/tracking';
+import {
+  PORT_LABELS, statusLabel, type StatusCustomer, type TrackingBase, type TrackingResponse,
+} from '@/lib/tracking';
 
 export const Route = createFileRoute('/tracking/$trackingNumber')({
   component: RouteComponent,
@@ -69,32 +71,32 @@ function RouteComponent() {
                   {details && (
                     <List dense>
                       <ListItem sx={{ gap: 1 }}>
-                        <Typography color="text.secondary" sx={{ minWidth: 160, flexShrink: 0 }}><b>Tracking Number:</b></Typography>
+                        <Typography color="text.secondary" sx={{ minWidth: 200, flexShrink: 0 }}><b>Tracking Number:</b></Typography>
                         <Typography>{details.trackingNumber}</Typography>
                       </ListItem>
                       {details.cont && (
                         <ListItem sx={{ gap: 1 }}>
-                          <Typography color="text.secondary" sx={{ minWidth: 160, flexShrink: 0 }}><b>Container Number:</b></Typography>
+                          <Typography color="text.secondary" sx={{ minWidth: 200, flexShrink: 0 }}><b>Container Number:</b></Typography>
                           <Typography>{details.cont}</Typography>
                         </ListItem>
                       )}
                       {details.seal && (
                         <ListItem sx={{ gap: 1 }}>
-                          <Typography color="text.secondary" sx={{ minWidth: 160, flexShrink: 0 }}><b>Seal Number:</b></Typography>
+                          <Typography color="text.secondary" sx={{ minWidth: 200, flexShrink: 0 }}><b>Seal Number:</b></Typography>
                           <Typography>{details.seal}</Typography>
                         </ListItem>
                       )}
                       <ListItem sx={{ gap: 1 }}>
-                        <Typography color="text.secondary" sx={{ minWidth: 160, flexShrink: 0 }}><b>Port of Loading:</b></Typography>
+                        <Typography color="text.secondary" sx={{ minWidth: 200, flexShrink: 0 }}><b>{PORT_LABELS.POL}:</b></Typography>
                         <Typography>{details.pol}</Typography>
                       </ListItem>
                       <ListItem sx={{ gap: 1 }}>
-                        <Typography color="text.secondary" sx={{ minWidth: 160, flexShrink: 0 }}><b>Port of Discharge:</b></Typography>
+                        <Typography color="text.secondary" sx={{ minWidth: 200, flexShrink: 0 }}><b>{PORT_LABELS.POD}:</b></Typography>
                         <Typography>{details.pod}</Typography>
                       </ListItem>
                       {physicalDetails && (
                         <ListItem sx={{ gap: 1 }}>
-                          <Typography color="text.secondary" sx={{ minWidth: 160, flexShrink: 0 }}><b>Physical Details:</b></Typography>
+                          <Typography color="text.secondary" sx={{ minWidth: 200, flexShrink: 0 }}><b>Physical Details:</b></Typography>
                           <Typography>{physicalDetails}</Typography>
                         </ListItem>
                       )}
@@ -119,7 +121,7 @@ function RouteComponent() {
                       {event.statusType === 'bad' ? (
                         <Typography color="error.main" sx={{ fontWeight: 600 }}>{event.status}</Typography>
                       ) : (
-                        <Typography>{event.status}</Typography>
+                        <Typography>{statusLabel(event)}</Typography>
                       )}
                       <Typography variant="body2" color="text.secondary">
                         {event.location}

@@ -20,6 +20,22 @@ type BadStatus = {
   status: string,  // nonempty
 }
 
+const PORT_LABELS = {
+  POL: 'Port of Loading (POL)',
+  POT: 'Port of Transit (POT)',
+  POD: 'Port of Discharge (POD)',
+} as const
+
+// Display only: the API always uses the short names.
+function goodStatusLabel(name: GoodStatusName): string {
+  return name.replace(/\b(?:POL|POT|POD)\b/g, (port) => PORT_LABELS[port as keyof typeof PORT_LABELS])
+}
+
+// Bad statuses are free text, shown exactly as typed.
+function statusLabel(status: GoodStatus | BadStatus): string {
+  return status.statusType === 'good' ? goodStatusLabel(status.status) : status.status
+}
+
 type StatusCustomer = (GoodStatus | BadStatus) & {
   id: string,
   occurringTime: Time,
@@ -49,4 +65,5 @@ type TrackingResponse = {
   statuses: StatusCustomer[],  // ordered by occurringTime, oldest first
 }
 
+export { PORT_LABELS, statusLabel }
 export type { GoodStatusName, StatusCustomer, TrackingBase, TrackingResponse }
