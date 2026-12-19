@@ -50,7 +50,8 @@ Consequences:
 - **`plan: free`** for now. It sleeps after 15 minutes idle (about 1 minute to wake), has 0.1 CPU (Argon2id
   login hashing takes noticeably longer), 750 instance-hours/month per workspace, and can be restarted at
   any time. Use a paid plan for real customers.
-- **`autoDeployTrigger: checksPass`** ties deploys to the existing CI workflow (`ci-ok`).
+- **`autoDeployTrigger: checksPass`** ties deploys to the existing CI workflow (`ci-ok`). Every commit runs
+  all client and server checks, including the PostgreSQL tests; the Docker image builds only after they pass.
 - **`DB_ADDR` is `sync: false`:** Render asks for it once when the Blueprint is created. Later Blueprint syncs
   ignore it, so change it in the dashboard. The Docker build never references it (Render passes env vars as
   build args).

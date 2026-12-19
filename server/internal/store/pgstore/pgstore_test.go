@@ -30,6 +30,9 @@ import (
 func testDSN(t *testing.T) string {
 	dsn := os.Getenv("TEST_DATABASE_URL")
 	if dsn == "" {
+		if os.Getenv("CI") != "" {
+			t.Fatal("TEST_DATABASE_URL must be set in CI: the PostgreSQL tests may not be skipped there")
+		}
 		t.Skip("TEST_DATABASE_URL not set; skipping PostgreSQL tests")
 	}
 	return dsn

@@ -20,6 +20,10 @@ services:
       # created; never committed. Migrations run automatically on startup.
       - key: DB_ADDR
         sync: false
+      # Refuse to start without DB_ADDR, instead of falling back to the in-memory mock store
+      # (whose seeded accounts have published passwords).
+      - key: STORE
+        value: postgres
       - key: COOKIE_SECURE
         value: "true"
       - key: LOG_LEVEL

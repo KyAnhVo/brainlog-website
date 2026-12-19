@@ -14,61 +14,14 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pull-requests: read
-    outputs:
-      clients: ${{ steps.clients.outputs.changes }}
-      server: ${{ steps.server.outputs.server }}
-      docker: ${{ steps.docker.outputs.docker }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      # Filter names are directory names; the matrix below runs in each one.
-      - id: clients
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        with:
-          filters: |
-            customer-facing-client:
-              - 'customer-facing-client/**'
-              - '.github/workflows/ci.yml'
-            admin-panel-client:
-              - 'admin-panel-client/**'
-              - '.github/workflows/ci.yml'
-
-      - id: server
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        with:
-          filters: |
-            server:
-              - 'server/**'
-              - '.github/workflows/ci.yml'
-
-      # Anything that goes into the image Render deploys.
-      - id: docker
-        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        with:
-          filters: |
-            docker:
-              - 'Dockerfile'
-              - '.dockerignore'
-              - 'render.yaml'
-              - 'scripts/**'
-              - 'server/**'
-              - 'customer-facing-client/**'
-              - 'admin-panel-client/**'
-              - '.github/workflows/ci.yml'
-
+  # No path filters: Render deploys the whole repo, so every commit must pass every check.
+  # Otherwise a client-only commit could go green and ship a server that failed earlier.
   clients:
-    needs: changes
-    if: needs.changes.outputs.clients != '[]'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        dir: ${{ fromJSON(needs.changes.outputs.clients) }}
+        dir: [customer-facing-client, admin-panel-client]
     defaults:
       run:
         working-directory: ${{ matrix.dir }}
@@ -95,9 +48,22 @@ jobs:
           fi
 
   server:
-    needs: changes
-    if: needs.changes.outputs.server == 'true'
     runs-on: ubuntu-latest
+    # Disposable database for the pgstore tests, which fail in CI without TEST_DATABASE_URL.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable
     defaults:
       run:
         working-directory: server
@@ -118,22 +84,22 @@ jobs:
 
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 
-  # Render deploys on checksPass, so the image must build before a commit counts as green.
+  # Runs only after every test passes. Render deploys on checksPass, so the image must
+  # build before a commit counts as green.
   docker:
-    needs: changes
-    if: needs.changes.outputs.docker == 'true'
+    needs: [clients, server]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - run: docker build --tag brainlog:ci .
 
-  # The only required status check in branch protection. Skipped jobs count
-  # as passing, so path-filtered PRs never hang on a missing check.
+  # The only required status check in branch protection. Every job must succeed: a job
+  # skipped because an earlier one failed does not count as passing.
   ci-ok:
-    needs: [changes, clients, server, docker]
+    needs: [clients, server, docker]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
         run: exit 1

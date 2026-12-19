@@ -120,7 +120,7 @@ transaction-mode poolers (e.g. Neon's `-pooler` endpoint). **Never edit an appli
 ## Test
 
 ```sh
-go test -race ./...    # PostgreSQL tests skip without TEST_DATABASE_URL
+go test -race ./...    # PostgreSQL tests skip without TEST_DATABASE_URL (in CI they fail)
 
 # PostgreSQL tests: use a DISPOSABLE server (each test makes and drops its own database)
 docker run -d --rm --name pgtest -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:17-alpine
