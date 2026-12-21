@@ -19,7 +19,7 @@ function errorMessage(e: ApiError): string {
   }
 }
 
-// Changes name, email and/or password (requirements/Account update.md). Key it on the account id.
+// Changes name, email and/or password (docs/spec/accounts.md). Key it on the account id.
 export default function AccountEditForm({ account, isSelf }: { account: EditableAccount, isSelf: boolean }) {
   const queryClient = useQueryClient();
   const [saved, setSaved] = useState(account);  // what the server has, to send only real changes

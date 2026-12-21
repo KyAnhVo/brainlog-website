@@ -1,3 +1,4 @@
+// Wire shapes from docs/spec/accounts.md.
 import type { Time } from '@/lib/time'
 import type { PageSize } from '@/lib/tracking'
 
@@ -10,9 +11,9 @@ type Login = {
 }
 
 type LoginSuccessResponse = {
-  id: string,  // requirements/Account list.md
+  id: string,
   name: string,
-  email: string,  // requirements/Account update.md
+  email: string,
   account_created: Time,
   role: Role,
 }
@@ -25,7 +26,7 @@ type AccountCreate = {
   role: Role,
 }
 
-// POST /api/admin/updateAccount -> AccountListItem, requirements/Account update.md
+// POST /api/admin/updateAccount -> AccountListItem
 type AccountUpdate = {
   id: string,
   currentPassword: string,  // the caller's, also when an admin edits someone else
@@ -37,16 +38,16 @@ type AccountUpdate = {
 
 const MIN_PASSWORD_LENGTH = 8
 
-// ASSUMED path: POST /api/admin/deleteAccount
+// POST /api/admin/deleteAccount
 type AccountDelete = { email: string } | { id: string }
 
-// ASSUMED (unspecified): GET /api/admin/account/:id, resolves a creatorId to a display name.
+// GET /api/admin/account/:id, resolves a creatorId to a display name.
 type AccountPublic = {
   id: string,
   name: string,
 }
 
-// GET /api/admin/accounts (admin only), requirements/Account list.md
+// GET /api/admin/accounts (admin only)
 type AccountListItem = {
   id: string,
   name: string,

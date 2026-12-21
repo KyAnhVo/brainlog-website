@@ -57,7 +57,7 @@ Vite proxies `/api` to `http://localhost:8080`.
 ```sh
 cd server
 
-# Local dev: in-memory store, seeded with mock data (see devnote/server-mock.md)
+# Local dev: in-memory store, seeded with mock data (see docs/dev/mock-data.md)
 cp .env.example .env
 go run .
 

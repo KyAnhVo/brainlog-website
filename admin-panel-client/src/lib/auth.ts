@@ -3,7 +3,7 @@ import { api, isApiError } from '@/lib/api'
 import type { LoginSuccessResponse } from '@/lib/account'
 
 // The session cookie is HttpOnly, so the client cannot inspect it. Instead it asks
-// the server who it is. ASSUMED (unspecified): GET /api/admin/me -> 200 LoginSuccessResponse | 401.
+// the server who it is. GET /api/admin/me -> 200 LoginSuccessResponse | 401.
 // A 401 resolves to `null` (logged out) instead of an error.
 async function fetchMe(signal: AbortSignal): Promise<LoginSuccessResponse | null> {
   try {

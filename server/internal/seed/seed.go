@@ -1,5 +1,5 @@
 // Package seed loads the mock dataset into a store. It mirrors
-// admin-panel-client/src/mocks/data.ts and is documented in devnote/server-mock.md.
+// admin-panel-client/src/mocks/data.ts and is documented in docs/dev/mock-data.md.
 package seed
 
 import (

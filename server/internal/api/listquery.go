@@ -43,7 +43,7 @@ func defaultDesc(f store.SortField) bool {
 	}
 }
 
-// parseListQuery applies defaults and every 400 rule from api-shape.md that can be
+// parseListQuery applies defaults and every 400 rule from docs/spec/tracking.md that can be
 // checked without the result set. The pageCount < page rule is checked by the caller.
 // Unknown parameters are ignored. A known parameter given more than once is a 400.
 func parseListQuery(v url.Values, now time.Time) (listQuery, error) {

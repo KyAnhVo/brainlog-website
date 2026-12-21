@@ -17,7 +17,7 @@ import { meQueryKey } from '@/lib/auth';
 import { PAGE_SIZES, type PageSize } from '@/lib/tracking';
 import AccountList, { accountListQueryKey } from './-accountList.tsx'
 
-// The account search lives in the URL (requirements/Account list.md), like the tracking list.
+// The account search lives in the URL (docs/spec/admin-panel.md), like the tracking list.
 function validateSearch(search: Record<string, unknown>): AccountListQuery {
   // The router JSON-parses search values, so a hand-typed ?name=2026 arrives as a number.
   const name = typeof search.name === 'number' ? String(search.name)

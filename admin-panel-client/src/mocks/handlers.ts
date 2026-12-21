@@ -48,7 +48,7 @@ function apiError(errorCode: number, errorMsg: string) {
 const unauthorized = () => apiError(401, 'Not logged in or session expired')
 
 // ---------------------------------------------------------------------------
-// Tracking list: filtering, sorting, pagination per requirements/api-shape.md
+// Tracking list: filtering, sorting, pagination per docs/spec/tracking.md
 // ---------------------------------------------------------------------------
 
 // Case- and accent-insensitive, like server/internal/textnorm.Fold. Letters whose "accent" is part
@@ -279,7 +279,7 @@ function validateTrackingCreate(body: unknown): TrackingCreate | string {
 // Accounts
 // ---------------------------------------------------------------------------
 
-// GET /admin/accounts, requirements/Account list.md: name contains (folded), ordered by folded name then id.
+// GET /admin/accounts, docs/spec/accounts.md: name contains (folded), ordered by folded name then id.
 function listAccounts(params: URLSearchParams): AccountListResponse | string {
   for (const name of ['name', 'page', 'pageSize']) {
     if (params.getAll(name).length > 1) return `${name} is given more than once`
@@ -444,7 +444,7 @@ export const handlers = [
     return HttpResponse.json(res)
   }),
 
-  // requirements/Account update.md. The mock has one session per browser, so none are ended here.
+  // docs/spec/accounts.md. The mock has one session per browser, so none are ended here.
   http.post(`${base}/admin/updateAccount`, async ({ request }) => {
     await delay(LATENCY_MS)
     const me = getSessionAccount()

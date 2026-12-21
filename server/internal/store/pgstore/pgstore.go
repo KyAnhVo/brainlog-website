@@ -464,7 +464,7 @@ var sortColumn = map[store.SortField]string{
 	store.SortCreationTime:            `t.creation_time`,
 }
 
-// orderBy builds the "desc" ordering from api-shape.md (repeated keys skipped), or its exact reverse.
+// orderBy builds the "desc" ordering from docs/spec/tracking.md (repeated keys skipped), or its exact reverse.
 func orderBy(sortBy store.SortField, desc bool) string {
 	type key struct {
 		col  string

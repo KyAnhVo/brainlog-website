@@ -5,7 +5,7 @@ import (
 	"github.com/KyAnhVo/brainlog-website/server/internal/model"
 )
 
-// Wire shapes from requirements/api-shape.md and requirements/Login, account.md.
+// Wire shapes from docs/spec/tracking.md and docs/spec/accounts.md.
 // Field names and optionality must match the TypeScript types in the clients' lib/*.ts.
 
 type apiError struct {

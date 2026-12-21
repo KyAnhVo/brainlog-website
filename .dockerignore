@@ -11,6 +11,4 @@ server/internal/web/dist/*/*
 server/.env
 server/.env.*
 !server/.env.example
-requirements
-assumption
-devnote
+docs

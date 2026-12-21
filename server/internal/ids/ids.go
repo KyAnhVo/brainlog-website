@@ -35,7 +35,7 @@ func NewUUIDv7(now time.Time) string {
 	return string(out[:])
 }
 
-// SessionID is 128 random bits (requirements/Login, account.md).
+// SessionID is 128 random bits (docs/spec/accounts.md).
 type SessionID [16]byte
 
 func NewSessionID() SessionID {

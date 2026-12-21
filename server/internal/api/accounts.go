@@ -140,7 +140,7 @@ func validateAccountUpdate(req accountUpdateRequest) (store.AccountUpdate, strin
 	return u, ""
 }
 
-// POST /api/admin/updateAccount (requirements/Account update.md): own account for everyone, any
+// POST /api/admin/updateAccount (docs/spec/accounts.md): own account for everyone, any
 // account for admins. Refusals are 403, because clients read a 401 as an expired session.
 func (s *Server) handleUpdateAccount(w http.ResponseWriter, r *http.Request) {
 	var req accountUpdateRequest

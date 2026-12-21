@@ -14,8 +14,7 @@ import (
 
 const (
 	SessionCookieName = "brainlog_session"
-	// requirements/Login, account.md says both "a cookie is valid for 7 days" and
-	// ends_time = start_time + 30 days. Decision: the cookie and the session row both last 30 days.
+	// How long both the cookie and the session row last (docs/spec/accounts.md).
 	sessionLifetime = 30 * 24 * time.Hour
 )
 
@@ -112,7 +111,7 @@ func (s *Server) requireAdmin(next http.HandlerFunc) http.Handler {
 	return s.requireRole(next, http.StatusUnauthorized)
 }
 
-// requireAdminForbidden answers 403 for non-admins (requirements/Account list.md). The admin
+// requireAdminForbidden answers 403 for non-admins (docs/spec/accounts.md). The admin
 // client treats a 401 from a query as an expired session, so read endpoints must not use 401 here.
 func (s *Server) requireAdminForbidden(next http.HandlerFunc) http.Handler {
 	return s.requireRole(next, http.StatusForbidden)

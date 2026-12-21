@@ -1,5 +1,5 @@
 // Package password hashes passwords with Argon2id using the OWASP-recommended
-// configuration from requirements/Login, account.md: 19 MiB memory, 2 iterations,
+// configuration from docs/spec/accounts.md: 19 MiB memory, 2 iterations,
 // parallelism 1. Hashes are stored as PHC strings so parameters can change later
 // without breaking existing hashes.
 package password

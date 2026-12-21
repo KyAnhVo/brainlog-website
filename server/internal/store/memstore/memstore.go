@@ -354,7 +354,7 @@ type orderKey struct {
 	sign int // +1 ASC, -1 DESC
 }
 
-// ordering builds the "desc" key list from api-shape.md, skipping repeated keys.
+// ordering builds the "desc" key list from docs/spec/tracking.md, skipping repeated keys.
 func ordering(sortBy store.SortField) []orderKey {
 	candidates := []orderKey{
 		{sortKeyOf(sortBy), -1},

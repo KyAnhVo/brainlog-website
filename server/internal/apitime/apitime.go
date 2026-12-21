@@ -1,4 +1,4 @@
-// Package apitime implements the wire format for times (requirements/Notes.md):
+// Package apitime implements the wire format for times (docs/spec/conventions.md):
 // UTC, RFC 3339, millisecond precision, `Z` suffix, exactly yyyy-mm-ddThh:mm:ss.xxxZ.
 package apitime
 

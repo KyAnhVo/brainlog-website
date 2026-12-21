@@ -1,0 +1,822 @@
+openapi: 3.1.0
+info:
+  title: BrainLogistics tracking API
+  version: 1.0.0
+  description: |
+    Machine-readable form of the specs in this folder (conventions.md, tracking.md, accounts.md).
+    Change both together. Where a rule cannot be expressed here, the description says so.
+
+    - Times are UTC, exactly `yyyy-mm-ddThh:mm:ss.xxxZ` (see `Time`).
+    - Text filters compare case- and accent-insensitively (`da` matches `Đà Nẵng`).
+    - Request bodies: exactly one JSON object, no unknown fields, at most 64 KiB, with
+      `Content-Type: application/json`. Strings with a length limit are trimmed before checking.
+    - Query parameters: unknown ones are ignored; a known one given twice is a 400.
+    - Every error is an `ApiError`, except Go's plain-text 405 for a wrong method on a known path.
+servers:
+  - url: /api
+
+tags:
+  - name: customer
+    description: Public tracking lookup for the customer site
+  - name: tracking
+    description: Trackings and statuses (admin panel, any role)
+  - name: auth
+    description: Login and session
+  - name: accounts
+    description: Account management
+
+security:
+  - session: []
+
+paths:
+  /tracking/{trackingNumber}:
+    get:
+      tags: [customer]
+      operationId: getCustomerTracking
+      summary: Look up a tracking (public)
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/TrackingNumber'
+      responses:
+        '200':
+          description: The tracking and its statuses, oldest first
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrackingResponse' }
+        '404':
+          description: 'Unknown tracking number. `errorMsg` is "No shipment found for this tracking code".'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /admin/tracking:
+    get:
+      tags: [tracking]
+      operationId: listTrackings
+      summary: Search, sort and page through all trackings
+      description: |
+        Every role sees all trackings.
+
+        Sorting: `sortBy` defines the `desc` ordering as the key list `sortBy DESC`,
+        `lastStatusOccurringTime DESC`, `lastStatus.creationTime DESC`, `creationTime DESC`,
+        `trackingNumber ASC`, skipping keys that repeat an earlier one. `asc` is its exact reverse.
+
+        400 also for: a `...Min` after its `...Max`; a time later than now + 5 minutes;
+        `pageCount < page`, unless `pageCount == 0 && page == 1`.
+      parameters:
+        - name: trackingNumber
+          in: query
+          description: Tracking number contains this
+          schema: { type: string, default: '' }
+        - name: pol
+          in: query
+          description: POL starts with this
+          schema: { type: string, default: '' }
+        - name: pod
+          in: query
+          description: POD starts with this
+          schema: { type: string, default: '' }
+        - name: creationTimeMin
+          in: query
+          description: 'creationTime >= this. Default: 1970-01-01T00:00:00.000Z'
+          schema: { $ref: '#/components/schemas/Time' }
+        - name: creationTimeMax
+          in: query
+          description: 'creationTime <= this. Default: current server time'
+          schema: { $ref: '#/components/schemas/Time' }
+        - name: lastStatusOccurringTimeMin
+          in: query
+          description: 'lastStatus.occurringTime >= this. Default: 1970-01-01T00:00:00.000Z'
+          schema: { $ref: '#/components/schemas/Time' }
+        - name: lastStatusOccurringTimeMax
+          in: query
+          description: 'lastStatus.occurringTime <= this. Default: current server time'
+          schema: { $ref: '#/components/schemas/Time' }
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            enum: [trackingNumber, pol, pod, lastStatusOccurringTime, creationTime]
+            default: lastStatusOccurringTime
+        - name: sortDirection
+          in: query
+          description: 'Default: `asc` for trackingNumber, pol and pod; `desc` for the times'
+          schema: { type: string, enum: [asc, desc] }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: One page of matches. No matches is still a 200, with `trackings` empty.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrackingListResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+    post:
+      tags: [tracking]
+      operationId: createTracking
+      summary: Create a tracking
+      description: |
+        The server generates the tracking number and, in the same transaction, the first status:
+        `Tracking created` (good, no warnings), occurring and created now, at the POL, by the caller.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TrackingCreate' }
+      responses:
+        '200':
+          description: The new tracking, shaped like `GET /admin/tracking/{trackingNumber}`
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminTrackingResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /admin/tracking/{trackingNumber}:
+    get:
+      tags: [tracking]
+      operationId: getAdminTracking
+      summary: A tracking with full statuses
+      parameters:
+        - $ref: '#/components/parameters/TrackingNumber'
+      responses:
+        '200':
+          description: The tracking and its statuses, oldest first. The last entry is the last status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminTrackingResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /admin/tracking/{trackingNumber}/status:
+    post:
+      tags: [tracking]
+      operationId: addStatus
+      summary: Add a status to a tracking
+      description: |
+        Status order is not enforced: any status may be added at any time, and may be backfilled.
+        `occurringTime` must be no later than now + 5 minutes; a time inside that buffer is stored as now.
+        The server sets `id`, `creatorId` (the caller) and `creationTime` (now).
+      parameters:
+        - $ref: '#/components/parameters/TrackingNumber'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/StatusCreate' }
+      responses:
+        '200':
+          description: The stored status
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Status' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /admin/login:
+    post:
+      tags: [auth]
+      operationId: login
+      summary: Log in
+      description: Replaces any session the browser already had. Email is matched ignoring case.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Login' }
+      responses:
+        '200':
+          description: Logged in
+          headers:
+            Set-Cookie:
+              description: '`brainlog_session=<32 hex>; Path=/api/admin; Max-Age=2592000; HttpOnly; SameSite=Lax`, plus `Secure` unless COOKIE_SECURE=false'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginSuccessResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401':
+          description: Wrong email or password (same message for both)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /admin/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Log out
+      description: Invalidates the session, if any, and clears the cookie. Needs no body and always succeeds.
+      security: []
+      responses:
+        '200':
+          description: Logged out
+          headers:
+            Set-Cookie:
+              description: Expires `brainlog_session`
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Empty' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /admin/me:
+    get:
+      tags: [auth]
+      operationId: getMe
+      summary: The logged-in account
+      description: The cookie is HttpOnly, so this is how a client learns whether it is logged in, and as whom.
+      responses:
+        '200':
+          description: The caller's account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LoginSuccessResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /admin/account/{id}:
+    get:
+      tags: [accounts]
+      operationId: getAccountName
+      summary: Resolve an account id (e.g. a creatorId) to a name
+      parameters:
+        - $ref: '#/components/parameters/AccountId'
+      responses:
+        '200':
+          description: The account's id and name
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountPublic' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404':
+          description: No such account, for example because it was deleted
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /admin/accounts:
+    get:
+      tags: [accounts]
+      operationId: listAccounts
+      summary: Search and page through all accounts (admin)
+      description: |
+        Ordered by name ascending (ignoring case and accents), then id ascending.
+        400 also for `pageCount < page`, unless `pageCount == 0 && page == 1`.
+      parameters:
+        - name: name
+          in: query
+          description: Name contains this
+          schema: { type: string, default: '' }
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: One page of matches. No matches is still a 200, with `accounts` empty.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountListResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/NotAdmin' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /admin/createAccount:
+    post:
+      tags: [accounts]
+      operationId: createAccount
+      summary: Create an account (admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountCreate' }
+      responses:
+        '200':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountPublic' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/UnauthorizedOrNotAdmin' }
+        '409': { $ref: '#/components/responses/EmailTaken' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /admin/updateAccount:
+    post:
+      tags: [accounts]
+      operationId: updateAccount
+      summary: Change an account's name, email or password
+      description: |
+        Anyone may change their own account; admins may change any account. Every change needs the
+        caller's own current password, also when an admin edits someone else. The role cannot change.
+        A new password ends all of that account's sessions except the caller's.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountUpdate' }
+      responses:
+        '200':
+          description: The updated account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AccountListItem' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403':
+          description: Wrong current password, or a non-admin naming another account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '404':
+          description: Admin only, no account with this id
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '409': { $ref: '#/components/responses/EmailTaken' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+  /admin/deleteAccount:
+    post:
+      tags: [accounts]
+      operationId: deleteAccount
+      summary: Delete an account and all its sessions (admin)
+      description: |
+        Cannot be undone. Trackings and statuses it created remain. Admins may delete themselves,
+        even the last admin; the response then also expires their cookie.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AccountDelete' }
+      responses:
+        '200':
+          description: Deleted
+          headers:
+            Set-Cookie:
+              description: Only when the caller deleted their own account; expires `brainlog_session`
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Empty' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/UnauthorizedOrNotAdmin' }
+        '404':
+          description: No such account
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '415': { $ref: '#/components/responses/UnsupportedMediaType' }
+        '500': { $ref: '#/components/responses/InternalError' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: brainlog_session
+      description: 128-bit session id as 32 hex characters, set by login. Valid for 30 days.
+
+  parameters:
+    TrackingNumber:
+      name: trackingNumber
+      in: path
+      required: true
+      schema: { type: string }
+    AccountId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, format: int32, minimum: 1, default: 1 }
+    PageSize:
+      name: pageSize
+      in: query
+      schema: { type: integer, enum: [10, 20, 50, 100], default: 20 }
+
+  responses:
+    BadRequest:
+      description: Malformed request, wrong type, or invalid value
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    Unauthorized:
+      description: No valid session
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    UnauthorizedOrNotAdmin:
+      description: No valid session, or the caller is not an admin
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    NotAdmin:
+      description: Logged in, but not an admin
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    NotFound:
+      description: No tracking with this number
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    EmailTaken:
+      description: Another account already uses this email (compared ignoring case)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    PayloadTooLarge:
+      description: Body over 64 KiB
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    UnsupportedMediaType:
+      description: Content-Type is not application/json
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+    InternalError:
+      description: Server error
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+
+  schemas:
+    Time:
+      type: string
+      description: UTC, millisecond precision, always with all three digits. Out-of-range fields (e.g. Feb 30) are rejected.
+      pattern: '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$'
+      examples: ['2026-10-15T09:11:00.000Z']
+
+    ApiError:
+      type: object
+      required: [errorCode, errorMsg]
+      properties:
+        errorCode: { type: integer, description: Same as the HTTP status }
+        errorMsg: { type: string }
+
+    Empty:
+      type: object
+      maxProperties: 0
+
+    Role:
+      type: string
+      enum: [admin, user]
+
+    # ---------------------------------------------------------------- statuses
+
+    GoodStatusName:
+      type: string
+      description: Ordered. The clients show POL/POT/POD expanded; the API keeps the short names.
+      enum:
+        - Tracking created
+        - Ex-work
+        - Customs clearance at POL
+        - Arrived at POL
+        - Left POL
+        - Arrived at POT
+        - Left POT
+        - Arrived at POD
+        - Left POD
+        - Customs clearance at POD
+        - Inland trucking to Place of Delivery
+        - Arrived at Place of Delivery
+        - Finished
+
+    GoodStatusCustomer:
+      type: object
+      required: [id, statusType, status, warnings, occurringTime, location]
+      properties:
+        id: { type: string }
+        statusType: { const: good }
+        status: { $ref: '#/components/schemas/GoodStatusName' }
+        warnings:
+          type: array
+          description: Empty when none, never omitted
+          items: { type: string }
+        occurringTime: { $ref: '#/components/schemas/Time' }
+        location: { type: string }
+
+    BadStatusCustomer:
+      type: object
+      required: [id, statusType, status, occurringTime, location]
+      properties:
+        id: { type: string }
+        statusType: { const: bad }
+        status: { type: string, minLength: 1, description: Free text }
+        occurringTime: { $ref: '#/components/schemas/Time' }
+        location: { type: string }
+
+    StatusCustomer:
+      description: Clients must switch on `statusType`.
+      oneOf:
+        - $ref: '#/components/schemas/GoodStatusCustomer'
+        - $ref: '#/components/schemas/BadStatusCustomer'
+      discriminator:
+        propertyName: statusType
+        mapping:
+          good: '#/components/schemas/GoodStatusCustomer'
+          bad: '#/components/schemas/BadStatusCustomer'
+
+    StatusEntry:
+      type: object
+      required: [creatorId, creationTime]
+      properties:
+        creatorId: { type: string, description: The account that entered it; may no longer exist }
+        creationTime: { $ref: '#/components/schemas/Time', description: When it was entered }
+
+    GoodStatus:
+      allOf:
+        - $ref: '#/components/schemas/GoodStatusCustomer'
+        - $ref: '#/components/schemas/StatusEntry'
+
+    BadStatus:
+      allOf:
+        - $ref: '#/components/schemas/BadStatusCustomer'
+        - $ref: '#/components/schemas/StatusEntry'
+
+    Status:
+      oneOf:
+        - $ref: '#/components/schemas/GoodStatus'
+        - $ref: '#/components/schemas/BadStatus'
+      discriminator:
+        propertyName: statusType
+        mapping:
+          good: '#/components/schemas/GoodStatus'
+          bad: '#/components/schemas/BadStatus'
+
+    GoodStatusCreate:
+      type: object
+      additionalProperties: false
+      required: [statusType, status, occurringTime, location]
+      properties:
+        statusType: { const: good }
+        status: { $ref: '#/components/schemas/GoodStatusName' }
+        warnings:
+          type: [array, 'null']
+          description: Missing or null means none
+          maxItems: 20
+          items: { type: string, minLength: 1, maxLength: 500 }
+        occurringTime: { $ref: '#/components/schemas/Time' }
+        location: { type: string, minLength: 1, maxLength: 200 }
+
+    BadStatusCreate:
+      type: object
+      additionalProperties: false
+      required: [statusType, status, occurringTime, location]
+      properties:
+        statusType: { const: bad }
+        status: { type: string, minLength: 1, maxLength: 500 }
+        occurringTime: { $ref: '#/components/schemas/Time' }
+        location: { type: string, minLength: 1, maxLength: 200 }
+
+    StatusCreate:
+      oneOf:
+        - $ref: '#/components/schemas/GoodStatusCreate'
+        - $ref: '#/components/schemas/BadStatusCreate'
+      discriminator:
+        propertyName: statusType
+        mapping:
+          good: '#/components/schemas/GoodStatusCreate'
+          bad: '#/components/schemas/BadStatusCreate'
+
+    # --------------------------------------------------------------- trackings
+
+    PhysicalDetails:
+      type: object
+      description: At least one field. Values are in kg and cm; `unit` is only the unit to show them in.
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        pcsCount: { type: integer, minimum: 1, maximum: 1000000000 }
+        weight:
+          type: object
+          additionalProperties: false
+          required: [kg, unit]
+          properties:
+            kg: { type: number, exclusiveMinimum: 0, maximum: 1000000000 }
+            unit: { type: string, enum: [kg, mt], description: '`mt` is metric ton (1000 kg), shown as M/T' }
+        volumeCbm:
+          type: number
+          exclusiveMinimum: 0
+          maximum: 1000000000
+          description: Typed by staff, never calculated from the dimensions
+        dimensions:
+          type: object
+          additionalProperties: false
+          required: [lengthCm, widthCm, heightCm, unit]
+          properties:
+            lengthCm: { type: number, exclusiveMinimum: 0, maximum: 1000000000 }
+            widthCm: { type: number, exclusiveMinimum: 0, maximum: 1000000000 }
+            heightCm: { type: number, exclusiveMinimum: 0, maximum: 1000000000 }
+            unit: { type: string, enum: [cm, m] }
+
+    TrackingBase:
+      type: object
+      required: [trackingNumber, pol, pod]
+      properties:
+        trackingNumber:
+          type: string
+          description: |
+            The key; trackings have no other id. New numbers are `BLJ-` plus 8 random symbols from
+            23456789ABCDEFGHJKLMNPQRSTUVWXYZ, e.g. `BLJ-7K3M-Q9TX`. Older numbers may use other formats.
+        cont: { type: string, description: Container. Omitted when absent }
+        seal: { type: string, description: Omitted when absent }
+        pol: { type: string, description: Port of loading }
+        pod: { type: string, description: Port of discharge }
+        physicalDetails: { $ref: '#/components/schemas/PhysicalDetails' }
+
+    TrackingDetails:
+      allOf:
+        - $ref: '#/components/schemas/TrackingBase'
+        - type: object
+          required: [creatorId, creationTime]
+          properties:
+            creatorId: { type: string }
+            creationTime: { $ref: '#/components/schemas/Time' }
+            customerId: { type: string, description: Omitted when absent. Cannot be set yet }
+
+    Tracking:
+      allOf:
+        - $ref: '#/components/schemas/TrackingDetails'
+        - type: object
+          required: [lastStatus]
+          properties:
+            lastStatus:
+              $ref: '#/components/schemas/Status'
+              description: Greatest occurringTime; ties broken by greatest creationTime
+
+    TrackingCreate:
+      type: object
+      additionalProperties: false
+      required: [pol, pod]
+      properties:
+        cont: { type: string, maxLength: 100, description: Blank means absent. No ISO 6346 check }
+        seal: { type: string, maxLength: 100, description: Blank means absent }
+        pol: { type: string, minLength: 1, maxLength: 200 }
+        pod: { type: string, minLength: 1, maxLength: 200 }
+        physicalDetails: { $ref: '#/components/schemas/PhysicalDetails' }
+
+    TrackingResponse:
+      type: object
+      required: [details, statuses]
+      properties:
+        details: { $ref: '#/components/schemas/TrackingBase' }
+        statuses:
+          type: array
+          description: occurringTime ascending, ties by creationTime ascending. The last entry is the last status.
+          minItems: 1
+          items: { $ref: '#/components/schemas/StatusCustomer' }
+
+    AdminTrackingResponse:
+      type: object
+      required: [details, statuses]
+      properties:
+        details: { $ref: '#/components/schemas/TrackingDetails' }
+        statuses:
+          type: array
+          description: Same order as TrackingResponse
+          minItems: 1
+          items: { $ref: '#/components/schemas/Status' }
+
+    TrackingListResponse:
+      type: object
+      description: '(pageCount - 1) * pageSize < number of matches <= pageCount * pageSize'
+      required: [trackings, page, pageCount, pageSize]
+      properties:
+        trackings:
+          type: array
+          items: { $ref: '#/components/schemas/Tracking' }
+        page: { type: integer, description: As queried }
+        pageCount: { type: integer }
+        pageSize: { type: integer, description: As queried }
+
+    # ---------------------------------------------------------------- accounts
+
+    Email:
+      type: string
+      format: email
+      maxLength: 254
+      description: A bare address, no display name. Unique ignoring case; stored as typed.
+
+    Password:
+      type: string
+      minLength: 8
+      description: At least 8 characters and at most 256 bytes
+
+    Name:
+      type: string
+      minLength: 1
+      maxLength: 100
+
+    Login:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email: { type: string }
+        password: { type: string }
+
+    LoginSuccessResponse:
+      type: object
+      required: [id, name, email, account_created, role]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        account_created: { $ref: '#/components/schemas/Time' }
+        role: { $ref: '#/components/schemas/Role' }
+
+    AccountPublic:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string }
+        name: { type: string }
+
+    AccountListItem:
+      type: object
+      required: [id, name, email, role]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        role: { $ref: '#/components/schemas/Role' }
+
+    AccountListResponse:
+      type: object
+      description: '(pageCount - 1) * pageSize < number of matches <= pageCount * pageSize'
+      required: [accounts, page, pageCount, pageSize]
+      properties:
+        accounts:
+          type: array
+          items: { $ref: '#/components/schemas/AccountListItem' }
+        page: { type: integer, description: As queried }
+        pageCount: { type: integer }
+        pageSize: { type: integer, description: As queried }
+
+    AccountCreate:
+      type: object
+      additionalProperties: false
+      required: [email, password, name, role]
+      properties:
+        email: { $ref: '#/components/schemas/Email' }
+        password: { $ref: '#/components/schemas/Password' }
+        name: { $ref: '#/components/schemas/Name' }
+        role: { $ref: '#/components/schemas/Role' }
+
+    AccountUpdate:
+      type: object
+      description: At least one of name, email and newPassword. Omitted means unchanged.
+      additionalProperties: false
+      required: [id, currentPassword]
+      properties:
+        id: { type: string, minLength: 1 }
+        currentPassword: { type: string, minLength: 1, description: "The caller's own password" }
+        name: { $ref: '#/components/schemas/Name' }
+        email: { $ref: '#/components/schemas/Email' }
+        newPassword: { $ref: '#/components/schemas/Password' }
+      anyOf:
+        - required: [name]
+        - required: [email]
+        - required: [newPassword]
+
+    AccountDelete:
+      oneOf:
+        - type: object
+          title: By email
+          additionalProperties: false
+          required: [email]
+          properties:
+            email: { type: string, description: Matched ignoring case }
+        - type: object
+          title: By id
+          additionalProperties: false
+          required: [id]
+          properties:
+            id: { type: string }

@@ -16,7 +16,7 @@ import type { AccountListItem, AccountListQuery, AccountListResponse } from '@/l
 import { meQueryOptions } from '@/lib/auth';
 import type { PageSize } from '@/lib/tracking';
 
-// GET /api/admin/accounts, requirements/Account list.md
+// GET /api/admin/accounts, docs/spec/accounts.md
 async function fetchAccounts(query: AccountListQuery, signal: AbortSignal): Promise<AccountListResponse> {
   const { data } = await api.get<AccountListResponse>('/admin/accounts', { params: query, signal });
   return data;

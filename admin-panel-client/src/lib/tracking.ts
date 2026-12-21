@@ -152,7 +152,7 @@ function defaultSortDirection(sortBy: SortField): SortDirection {
   }
 }
 
-// ASSUMED (unspecified in api-shape.md): GET /api/admin/tracking/:trackingNumber
+// GET /api/admin/tracking/:trackingNumber
 // Mirrors the customer TrackingResponse, but with admin-only metadata.
 type TrackingDetails = Omit<Tracking, 'lastStatus'>
 
@@ -161,14 +161,14 @@ type AdminTrackingResponse = {
   statuses: Status[],        // oldest first: occurringTime ASC, ties by creationTime ASC
 }
 
-// ASSUMED (unspecified): POST /api/admin/tracking/:trackingNumber/status
+// POST /api/admin/tracking/:trackingNumber/status
 // The server fills in `id`, `creatorId` and `creationTime`; responds with the created Status.
 type StatusCreate = (GoodStatus | BadStatus) & {
   occurringTime: Time,
   location: string,
 }
 
-// ASSUMED (unspecified): POST /api/admin/tracking, any logged-in role.
+// POST /api/admin/tracking, any logged-in role.
 // The server generates trackingNumber (random, e.g. BLJ-7K3M-Q9TX) and the first status
 // ("Tracking created", now, at the POL). customerId is not accepted yet.
 // Responds with AdminTrackingResponse for the new tracking.

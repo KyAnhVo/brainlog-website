@@ -37,7 +37,7 @@ func (s Session) Active(now time.Time) bool {
 	return s.IsValid && now.Before(s.EndsTime)
 }
 
-// GoodStatusNames is the fixed, ordered list from requirements/api-shape.md.
+// GoodStatusNames is the fixed, ordered list from docs/spec/tracking.md.
 var GoodStatusNames = []string{
 	"Tracking created", "Ex-work", "Customs clearance at POL", "Arrived at POL",
 	"Left POL", "Arrived at POT", "Left POT", "Arrived at POD", "Left POD",

@@ -1,4 +1,4 @@
-// Mock "database" for the admin panel. Documented in /devnote/admin-mock.md.
+// Mock "database" for the admin panel. Documented in docs/dev/mock-data.md.
 // Kept free of browser/MSW imports so it can also be run by bun for doc generation.
 import type { Role } from '@/lib/account'
 import type { GoodStatusName, Status, TrackingDetails } from '@/lib/tracking'

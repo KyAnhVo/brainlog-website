@@ -94,7 +94,7 @@ func run() error {
 			return err
 		}
 		if loaded {
-			log.Warn("loaded mock data with publicly known passwords (see devnote/server-mock.md)", "store", cfg.Store)
+			log.Warn("loaded mock data with publicly known passwords (see docs/dev/mock-data.md)", "store", cfg.Store)
 		} else {
 			log.Info("mock data already present, not seeding again")
 		}
