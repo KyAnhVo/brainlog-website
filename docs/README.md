@@ -1,5 +1,11 @@
 # BrainLogistics tracking docs
 
+## Project description
+
+Tracking website for [Brainlogistics company](https://brainlogistics.com/), a logistics company based in Vietnam.
+
+## Guide
+
 Start with [spec/conventions.md](spec/conventions.md): the other specs rely on its types and API rules.
 
 | File | What it covers |
